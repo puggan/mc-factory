@@ -13,6 +13,7 @@ import net.minecraft.inventory.Inventories;
 import net.minecraft.inventory.SidedInventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
 import net.minecraft.nbt.NbtCompound;
 import net.minecraft.network.PacketByteBuf;
 import net.minecraft.recipe.CraftingRecipe;
@@ -21,6 +22,8 @@ import net.minecraft.recipe.RecipeInputProvider;
 import net.minecraft.recipe.RecipeMatcher;
 import net.minecraft.recipe.RecipeType;
 import net.minecraft.recipe.RecipeUnlocker;
+import net.minecraft.recipe.ShapedRecipe;
+import net.minecraft.recipe.ShapelessRecipe;
 import net.minecraft.screen.ScreenHandler;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.state.property.BooleanProperty;
@@ -143,7 +146,7 @@ public class FactoryEntity extends LootableContainerBlockEntity implements Recip
         valid = validateCrafting();
 
         if (valid) {
-            valid = doCrafting();
+            valid = craftingOutput();
         } else if (accept) {
             doRebalance();
         }
@@ -245,12 +248,18 @@ public class FactoryEntity extends LootableContainerBlockEntity implements Recip
             return false;
         }
 
+        // Recipes whose result depends on the input (not plain shaped/shapeless), e.g. firework rockets,
+        // need the template result recalculated
+        boolean forceUpdate = false;
         if (recipe == null) {
             recipe = calculateRecipe();
             if (recipe == null) {
                 accept = false;
                 return false;
             }
+            forceUpdate = true;
+        } else if (!(recipe instanceof ShapelessRecipe) && !(recipe instanceof ShapedRecipe)) {
+            forceUpdate = true;
         }
 
         CraftingInventory ci = new CraftingInventory(new DummyContainer(), 3, 3);
@@ -265,46 +274,20 @@ public class FactoryEntity extends LootableContainerBlockEntity implements Recip
         }
 
         accept = true;
+        if (forceUpdate) {
+            setStack(resultSlotIndex, recipe.craft(ci));
+        }
 
         for (int i = 0; i < 9; i++) {
-            ci.setStack(i, content.get(i + 10));
+            ItemStack templateStack = content.get(i);
+            ItemStack inputStack = content.get(i + 10);
+            if (templateStack.isEmpty() != inputStack.isEmpty()) {
+                return false;
+            }
+            ci.setStack(i, inputStack);
         }
 
         return recipe.matches(ci, world);
-    }
-
-    private boolean doCrafting() {
-        ItemStack gStack = getStack(9);
-        if (gStack.isEmpty()) {
-            return false;
-        }
-
-        int made = gStack.getCount();
-        ItemStack oStack = getStack(19);
-        if (!oStack.isEmpty()) {
-            if (oStack.getItem() != gStack.getItem()) {
-                return false;
-            }
-            if (oStack.getMaxCount() < oStack.getCount() + made) {
-                return false;
-            }
-        }
-
-        for (int i = 0; i < 9; i++) {
-            ItemStack rStack = getStack(i);
-            if (rStack.isEmpty()) {
-                continue;
-            }
-            ItemStack iStack = getStack(10 + i);
-            iStack.decrement(1);
-        }
-
-        if (!oStack.isEmpty()) {
-            oStack.increment(made);
-        } else {
-            setStack(19, gStack.copy());
-        }
-        return true;
     }
 
     @Override
@@ -315,7 +298,77 @@ public class FactoryEntity extends LootableContainerBlockEntity implements Recip
             return;
         }
         stateLoaded(loaded);
-        setStack(resultSlotIndex, loaded ? newRecipe.getOutput() : ItemStack.EMPTY);
+        if (recipe == null) {
+            setStack(resultSlotIndex, ItemStack.EMPTY);
+        } else {
+            templateOutput();
+        }
+    }
+
+    /**
+     * Show what the recipe crafts from the template items, using the real crafting result (with NBT),
+     * not the recipe's fixed output.
+     */
+    public void templateOutput() {
+        CraftingInventory ci = new CraftingInventory(new DummyContainer(), 3, 3);
+        for (int i = 0; i < 9; i++) {
+            ItemStack stack = content.get(i);
+            Item item = stack.getItem();
+            if (item == null || item == Items.AIR) {
+                ci.setStack(i, ItemStack.EMPTY);
+            } else if (stack.getCount() < 1) {
+                ci.setStack(i, new ItemStack(item, 64));
+            } else {
+                ci.setStack(i, stack);
+            }
+        }
+
+        if (!recipe.matches(ci, world)) {
+            setLastRecipe(null);
+            return;
+        }
+
+        setStack(resultSlotIndex, recipe.craft(ci));
+    }
+
+    /**
+     * Craft one result from the input slots into the output slot.
+     */
+    public boolean craftingOutput() {
+        CraftingInventory ci = new CraftingInventory(new DummyContainer(), 3, 3);
+        for (int i = 0; i < 9; i++) {
+            ci.setStack(i, content.get(10 + i));
+        }
+
+        if (!recipe.matches(ci, world)) {
+            return false;
+        }
+
+        ItemStack crafted = recipe.craft(ci);
+        ItemStack outputStack = getStack(outputSlotIndex);
+        if (outputStack.isEmpty()) {
+            setStack(outputSlotIndex, crafted);
+        } else {
+            if (!outputStack.isStackable()) {
+                return false;
+            }
+            if (!ItemStack.canCombine(outputStack, crafted)) {
+                return false;
+            }
+            if (outputStack.getMaxCount() < outputStack.getCount() + crafted.getCount()) {
+                return false;
+            }
+            outputStack.increment(crafted.getCount());
+        }
+
+        for (int i = 0; i < 9; i++) {
+            ItemStack stack = content.get(10 + i);
+            Item item = stack.getItem();
+            if (item != null && item != Items.AIR) {
+                stack.decrement(1);
+            }
+        }
+        return true;
     }
 
     @Nullable
@@ -335,6 +388,9 @@ public class FactoryEntity extends LootableContainerBlockEntity implements Recip
             ci.setStack(i, content.get(i));
         }
         if (recipe != null && recipe.matches(ci, world)) {
+            if (!world.isClient) {
+                setLastRecipe(recipe);
+            }
             return recipe;
         }
 

@@ -1,4 +1,7 @@
 # Changelog 
+## v1.4.0
+* Can now make tagged items, like rockets
+
 ## v1.3.1
 * Bugfix, when trying to insert more items then the stack allowed, the split mixed up the instered and the leftover counts. (Forge only)
 

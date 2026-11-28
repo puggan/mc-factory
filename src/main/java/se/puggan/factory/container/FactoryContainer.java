@@ -11,7 +11,6 @@ import net.minecraft.inventory.Inventory;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.network.PacketByteBuf;
-import net.minecraft.recipe.CraftingRecipe;
 import net.minecraft.recipe.Recipe;
 import net.minecraft.recipe.RecipeMatcher;
 import net.minecraft.recipe.book.RecipeBookCategory;
@@ -25,7 +24,6 @@ import se.puggan.factory.Factory;
 import se.puggan.factory.blocks.FactoryBlock;
 import se.puggan.factory.container.slot.HiddenSlot;
 import se.puggan.factory.container.slot.ItemSlot;
-import se.puggan.factory.container.slot.LockedSlot;
 import se.puggan.factory.container.slot.PlayerSlot;
 import se.puggan.factory.container.slot.ReceiptSlot;
 import se.puggan.factory.network.StateEnabledMessage;
@@ -332,26 +330,11 @@ public class FactoryContainer extends AbstractRecipeScreenHandler<CraftingInvent
         }
 
         ItemStack oldStack = slots.get(FactoryEntity.resultSlotIndex).getStack().copy();
-        CraftingRecipe recipe = fInventory.calculateRecipe();
-        if (recipe == null) {
-            setRecipeResult(ItemStack.EMPTY);
-        } else {
-            setRecipeResult(recipe.getOutput());
-        }
+        fInventory.calculateRecipe();
         ItemStack newStack = slots.get(FactoryEntity.resultSlotIndex).getStack();
-        if (!oldStack.isItemEqual(newStack)) {
+        if (!ItemStack.areEqual(oldStack, newStack)) {
             sendContentUpdates();
         }
-    }
-
-    private void setRecipeResult(ItemStack stack) {
-        Slot slot = slots.get(FactoryEntity.resultSlotIndex);
-        if (slot instanceof LockedSlot) {
-            ((LockedSlot) slot).enabled = !stack.isEmpty();
-        }
-        slot.setStack(stack);
-        ((ItemSlot) slots.get(FactoryEntity.outputSlotIndex)).lockItem(stack);
-        sendContentUpdates();
     }
 
     @Override
