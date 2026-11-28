@@ -4,6 +4,7 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.api.DedicatedServerModInitializer;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
 import net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerType;
@@ -16,6 +17,7 @@ import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
 import net.minecraft.screen.ScreenHandlerType;
 import net.minecraft.util.Identifier;
+import net.minecraft.util.math.BlockPos;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import se.puggan.factory.blocks.FactoryBlock;
@@ -47,9 +49,10 @@ public class Factory implements ModInitializer, DedicatedServerModInitializer, C
 
         blockEntityType = Registry.register(Registries.BLOCK_ENTITY_TYPE, factory_id, FabricBlockEntityTypeBuilder.create(FactoryEntity::new, factoryBlock).build(null));
 
-        containerType = Registry.register(Registries.SCREEN_HANDLER, factory_id, new ExtendedScreenHandlerType<>(FactoryContainer::new));
+        containerType = Registry.register(Registries.SCREEN_HANDLER, factory_id, new ExtendedScreenHandlerType<>(FactoryContainer::new, BlockPos.PACKET_CODEC));
 
-        ServerPlayNetworking.registerGlobalReceiver(factory_id, StateEnabledMessage::receiveFromClient);
+        PayloadTypeRegistry.playC2S().register(StateEnabledMessage.ID, StateEnabledMessage.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(StateEnabledMessage.ID, StateEnabledMessage::receiveFromClient);
     }
 
     @Override

@@ -1,5 +1,6 @@
 package se.puggan.factory.blocks;
 
+import com.mojang.serialization.MapCodec;
 import net.minecraft.block.AbstractBlock;
 import net.minecraft.block.Block;
 import net.minecraft.block.BlockRenderType;
@@ -16,7 +17,6 @@ import net.minecraft.state.property.BooleanProperty;
 import net.minecraft.state.property.Properties;
 import net.minecraft.text.Text;
 import net.minecraft.util.ActionResult;
-import net.minecraft.util.Hand;
 import net.minecraft.util.ItemScatterer;
 import net.minecraft.util.hit.BlockHitResult;
 import net.minecraft.util.math.BlockPos;
@@ -26,6 +26,7 @@ import se.puggan.factory.Factory;
 import se.puggan.factory.container.FactoryEntity;
 
 public class FactoryBlock extends BlockWithEntity {
+    public static final MapCodec<FactoryBlock> CODEC = createCodec(settings -> new FactoryBlock());
     public static final Text menuTitle = Text.translatable("container.factory");
     public static final BooleanProperty loadedProperty = BooleanProperty.of("loaded");
     public static final BooleanProperty enabledProperty = Properties.ENABLED;
@@ -44,9 +45,13 @@ public class FactoryBlock extends BlockWithEntity {
     }
 
     @Override
-    @Deprecated
-    public ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player, Hand hand, BlockHitResult hit) {
-        ActionResult defaultType = super.onUse(state, world, pos, player, hand, hit);
+    protected MapCodec<? extends BlockWithEntity> getCodec() {
+        return CODEC;
+    }
+
+    @Override
+    protected ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player, BlockHitResult hit) {
+        ActionResult defaultType = super.onUse(state, world, pos, player, hit);
 
         if (defaultType != ActionResult.PASS) {
             return defaultType;
@@ -120,6 +125,6 @@ public class FactoryBlock extends BlockWithEntity {
 
     @Nullable
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(World world, BlockState state, BlockEntityType<T> type) {
-        return checkType(type, Factory.blockEntityType, world.isClient ? null : FactoryEntity::serverTick);
+        return validateTicker(type, Factory.blockEntityType, world.isClient ? null : FactoryEntity::serverTick);
     }
 }
