@@ -1,66 +1,66 @@
 package se.puggan.factory.blocks;
 
 import com.mojang.serialization.MapCodec;
-import net.minecraft.block.AbstractBlock;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockRenderType;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.BlockWithEntity;
-import net.minecraft.block.Blocks;
-import net.minecraft.block.entity.BlockEntity;
-import net.minecraft.block.entity.BlockEntityTicker;
-import net.minecraft.block.entity.BlockEntityType;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.inventory.Inventory;
-import net.minecraft.state.StateManager;
-import net.minecraft.state.property.BooleanProperty;
-import net.minecraft.state.property.Properties;
-import net.minecraft.text.Text;
-import net.minecraft.util.ActionResult;
-import net.minecraft.util.ItemScatterer;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.Container;
+import net.minecraft.world.Containers;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.BaseEntityBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
 import se.puggan.factory.Factory;
 import se.puggan.factory.container.FactoryEntity;
 
-public class FactoryBlock extends BlockWithEntity {
-    public static final MapCodec<FactoryBlock> CODEC = createCodec(settings -> new FactoryBlock());
-    public static final Text menuTitle = Text.translatable("container.factory");
-    public static final BooleanProperty loadedProperty = BooleanProperty.of("loaded");
-    public static final BooleanProperty enabledProperty = Properties.ENABLED;
-    public static final BooleanProperty openProperty = Properties.OPEN;
+public class FactoryBlock extends BaseEntityBlock {
+    public static final MapCodec<FactoryBlock> CODEC = simpleCodec(settings -> new FactoryBlock());
+    public static final Component menuTitle = Component.translatable("container.factory");
+    public static final BooleanProperty loadedProperty = BooleanProperty.create("loaded");
+    public static final BooleanProperty enabledProperty = BlockStateProperties.ENABLED;
+    public static final BooleanProperty openProperty = BlockStateProperties.OPEN;
 
-    public static World lastWorld;
+    public static Level lastWorld;
     public static BlockPos lastBlockPosition;
 
     public FactoryBlock() {
-        super(AbstractBlock.Settings.copy(Blocks.CRAFTING_TABLE));
-        BlockState bs = getDefaultState();
-        bs = bs.with(loadedProperty, false);
-        bs = bs.with(enabledProperty, false);
-        bs = bs.with(openProperty, false);
-        setDefaultState(bs);
+        super(BlockBehaviour.Properties.ofFullCopy(Blocks.CRAFTING_TABLE));
+        BlockState bs = defaultBlockState();
+        bs = bs.setValue(loadedProperty, false);
+        bs = bs.setValue(enabledProperty, false);
+        bs = bs.setValue(openProperty, false);
+        registerDefaultState(bs);
     }
 
     @Override
-    protected MapCodec<? extends BlockWithEntity> getCodec() {
+    protected MapCodec<? extends BaseEntityBlock> codec() {
         return CODEC;
     }
 
     @Override
-    protected ActionResult onUse(BlockState state, World world, BlockPos pos, PlayerEntity player, BlockHitResult hit) {
-        ActionResult defaultType = super.onUse(state, world, pos, player, hit);
+    protected InteractionResult useWithoutItem(BlockState state, Level world, BlockPos pos, Player player, BlockHitResult hit) {
+        InteractionResult defaultType = super.useWithoutItem(state, world, pos, player, hit);
 
-        if (defaultType != ActionResult.PASS) {
+        if (defaultType != InteractionResult.PASS) {
             return defaultType;
         }
 
-        if (world.isClient) {
+        if (world.isClientSide) {
             lastWorld = world;
             lastBlockPosition = pos;
-            return ActionResult.SUCCESS;
+            return InteractionResult.SUCCESS;
         }
 
         lastWorld = world;
@@ -71,60 +71,60 @@ public class FactoryBlock extends BlockWithEntity {
 
         if(!(blockEntity instanceof FactoryEntity)) {
             Factory.LOGGER.error("blockEntity at " + pos + " is not an FactoryEntity");
-            return ActionResult.FAIL;
+            return InteractionResult.FAIL;
         }
 
         FactoryEntity entity = (FactoryEntity) blockEntity;
 
-        player.openHandledScreen(entity);
+        player.openMenu(entity);
 
         //NamedScreenHandlerFactory container = state.createScreenHandlerFactory(world, pos);
         //player.openHandledScreen(container);
 
-        return ActionResult.SUCCESS;
+        return InteractionResult.SUCCESS;
     }
 
     @Override
     @Deprecated
-    public void onStateReplaced(BlockState state, World worldIn, BlockPos pos, BlockState newState, boolean isMoving) {
+    public void onRemove(BlockState state, Level worldIn, BlockPos pos, BlockState newState, boolean isMoving) {
         if (state.getBlock() != newState.getBlock()) {
             BlockEntity tileentity = worldIn.getBlockEntity(pos);
-            if (tileentity instanceof Inventory) {
+            if (tileentity instanceof Container) {
                 if (tileentity instanceof FactoryEntity) {
                     // don't drop crafting exemple
-                    ((FactoryEntity) tileentity).removeStack(9);
+                    ((FactoryEntity) tileentity).removeItemNoUpdate(9);
                 }
-                ItemScatterer.spawn(worldIn, pos, (Inventory) tileentity);
-                worldIn.updateComparators(pos, this);
+                Containers.dropContents(worldIn, pos, (Container) tileentity);
+                worldIn.updateNeighbourForOutputSignal(pos, this);
             }
 
-            super.onStateReplaced(state, worldIn, pos, newState, isMoving);
+            super.onRemove(state, worldIn, pos, newState, isMoving);
         }
     }
 
     @Override
-    protected void appendProperties(StateManager.Builder<Block, BlockState> builder) {
-        super.appendProperties(builder);
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        super.createBlockStateDefinition(builder);
         builder.add(loadedProperty, enabledProperty, openProperty);
     }
 
     @Override
-    public BlockRenderType getRenderType(BlockState state) {
-        return BlockRenderType.MODEL;
+    public RenderShape getRenderShape(BlockState state) {
+        return RenderShape.MODEL;
     }
 
     @Nullable
     @Override
-    public BlockEntity createBlockEntity(BlockPos pos, BlockState state) {
+    public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         FactoryEntity entity = new FactoryEntity(pos, state);
         if(lastBlockPosition != null) {
-            entity.setWorld(lastWorld);
+            entity.setLevel(lastWorld);
         }
         return entity;
     }
 
     @Nullable
-    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(World world, BlockState state, BlockEntityType<T> type) {
-        return validateTicker(type, Factory.blockEntityType, world.isClient ? null : FactoryEntity::serverTick);
+    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level world, BlockState state, BlockEntityType<T> type) {
+        return createTickerHelper(type, Factory.blockEntityType, world.isClientSide ? null : FactoryEntity::serverTick);
     }
 }
