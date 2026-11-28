@@ -464,8 +464,9 @@ public class FactoryContainer extends AbstractRecipeScreenHandler<CraftingInvent
     }
 
     @Environment(EnvType.CLIENT)
-    public void updateSlotStacks(List<ItemStack> itemList) {
-        super.updateSlotStacks(itemList);
+    @Override
+    public void updateSlotStacks(int revision, List<ItemStack> itemList, ItemStack cursorStack) {
+        super.updateSlotStacks(revision, itemList, cursorStack);
         lockInput();
     }
 }

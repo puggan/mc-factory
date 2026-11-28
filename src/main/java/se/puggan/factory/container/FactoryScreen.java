@@ -110,8 +110,9 @@ public class FactoryScreen extends HandledScreen<FactoryContainer> {
         rePositionButtons();
     }
 
-    public void tick() {
-        super.tick();
+    @Override
+    protected void handledScreenTick() {
+        super.handledScreenTick();
         this.recipeBookGui.update();
     }
 
