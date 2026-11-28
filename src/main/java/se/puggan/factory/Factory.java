@@ -3,17 +3,19 @@ package se.puggan.factory;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.api.DedicatedServerModInitializer;
 import net.fabricmc.api.ModInitializer;
-import net.fabricmc.fabric.api.client.screenhandler.v1.ScreenRegistry;
-import net.fabricmc.fabric.api.network.ServerSidePacketRegistry;
+import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
-import net.fabricmc.fabric.api.screenhandler.v1.ScreenHandlerRegistry;
+import net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerType;
+import net.minecraft.client.gui.screen.ingame.HandledScreens;
 import net.minecraft.block.entity.BlockEntityType;
 import net.minecraft.item.BlockItem;
 import net.minecraft.item.Item;
-import net.minecraft.item.ItemGroup;
+import net.minecraft.item.ItemGroups;
+import net.minecraft.registry.Registries;
+import net.minecraft.registry.Registry;
 import net.minecraft.screen.ScreenHandlerType;
 import net.minecraft.util.Identifier;
-import net.minecraft.util.registry.Registry;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import se.puggan.factory.blocks.FactoryBlock;
@@ -37,21 +39,22 @@ public class Factory implements ModInitializer, DedicatedServerModInitializer, C
 
     public void onInitialize() {
         factoryBlock = new FactoryBlock();
-        Registry.register(Registry.BLOCK, factory_id, factoryBlock);
+        Registry.register(Registries.BLOCK, factory_id, factoryBlock);
 
-        Item.Settings itemSetting = new Item.Settings().group(ItemGroup.REDSTONE);
-        Registry.register(Registry.ITEM, factory_id, new BlockItem(factoryBlock, itemSetting));
+        BlockItem factoryItem = new BlockItem(factoryBlock, new Item.Settings());
+        Registry.register(Registries.ITEM, factory_id, factoryItem);
+        ItemGroupEvents.modifyEntriesEvent(ItemGroups.REDSTONE).register(content -> content.add(factoryItem));
 
-        blockEntityType = Registry.register(Registry.BLOCK_ENTITY_TYPE, factory_id, FabricBlockEntityTypeBuilder.create(FactoryEntity::new, factoryBlock).build(null));
+        blockEntityType = Registry.register(Registries.BLOCK_ENTITY_TYPE, factory_id, FabricBlockEntityTypeBuilder.create(FactoryEntity::new, factoryBlock).build(null));
 
-        containerType = ScreenHandlerRegistry.registerExtended(factory_id, FactoryContainer::new);
+        containerType = Registry.register(Registries.SCREEN_HANDLER, factory_id, new ExtendedScreenHandlerType<>(FactoryContainer::new));
 
-        ServerSidePacketRegistry.INSTANCE.register(factory_id, StateEnabledMessage::receiveFromClient);
+        ServerPlayNetworking.registerGlobalReceiver(factory_id, StateEnabledMessage::receiveFromClient);
     }
 
     @Override
     public void onInitializeClient() {
-        ScreenRegistry.register(containerType, FactoryScreen::new);
+        HandledScreens.register(containerType, FactoryScreen::new);
     }
 
     @Override

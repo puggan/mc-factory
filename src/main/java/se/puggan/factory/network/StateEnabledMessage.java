@@ -1,8 +1,11 @@
 package se.puggan.factory.network;
 
 import io.netty.buffer.Unpooled;
-import net.fabricmc.fabric.api.network.ClientSidePacketRegistry;
-import net.fabricmc.fabric.api.network.PacketContext;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.networking.v1.PacketSender;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.network.ServerPlayNetworkHandler;
+import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.block.BlockState;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.network.PacketByteBuf;
@@ -38,15 +41,14 @@ public class StateEnabledMessage {
         pb.writeBoolean(enabled);
     }
 
-    public void handle(PacketContext context) {
-        PlayerEntity player = context.getPlayer();
+    public void handle(PlayerEntity player) {
 
         if (player == null) {
             Factory.LOGGER.error("StateEnabledMessage.handle() no sender");
             return;
         }
 
-        World world = player.world;
+        World world = player.getWorld();
         if (world.isClient) {
             Factory.LOGGER.error("StateEnabledMessage.handle() is not server");
             return;
@@ -76,11 +78,12 @@ public class StateEnabledMessage {
 
     public static void sendToServer(BlockPos pos, boolean enabled) {
         StateEnabledMessage message = new StateEnabledMessage(pos, enabled);
-        ClientSidePacketRegistry.INSTANCE.sendToServer(Factory.factory_id, message.encode());
+        ClientPlayNetworking.send(Factory.factory_id, message.encode());
     }
 
-    public static void receiveFromClient(PacketContext packetContext, PacketByteBuf attachedData) {
+    public static void receiveFromClient(MinecraftServer server, ServerPlayerEntity player, ServerPlayNetworkHandler handler, PacketByteBuf attachedData, PacketSender responseSender) {
+        // Read on the network thread, act on the server thread
         StateEnabledMessage message = new StateEnabledMessage(attachedData);
-        message.handle(packetContext);
+        server.execute(() -> message.handle(player));
     }
 }

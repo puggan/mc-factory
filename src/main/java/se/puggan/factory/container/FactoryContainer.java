@@ -338,8 +338,8 @@ public class FactoryContainer extends AbstractRecipeScreenHandler<CraftingInvent
     }
 
     @Override
-    public void close(PlayerEntity playerIn) {
-        super.close(playerIn);
+    public void onClosed(PlayerEntity playerIn) {
+        super.onClosed(playerIn);
         fInventory.onClose(playerIn);
         if (clientSide) {
             return;
@@ -365,7 +365,7 @@ public class FactoryContainer extends AbstractRecipeScreenHandler<CraftingInvent
     }
 
     @Override
-    public ItemStack transferSlot(PlayerEntity player, int index) {
+    public ItemStack quickMove(PlayerEntity player, int index) {
         Slot slot = this.slots.get(index);
         if (slot == null || !slot.hasStack()) {
             return ItemStack.EMPTY;

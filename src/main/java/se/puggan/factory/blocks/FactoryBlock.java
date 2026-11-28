@@ -14,7 +14,7 @@ import net.minecraft.inventory.Inventory;
 import net.minecraft.state.StateManager;
 import net.minecraft.state.property.BooleanProperty;
 import net.minecraft.state.property.Properties;
-import net.minecraft.text.TranslatableText;
+import net.minecraft.text.Text;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.util.ItemScatterer;
@@ -26,7 +26,7 @@ import se.puggan.factory.Factory;
 import se.puggan.factory.container.FactoryEntity;
 
 public class FactoryBlock extends BlockWithEntity {
-    public static final TranslatableText menuTitle = new TranslatableText("container.factory");
+    public static final Text menuTitle = Text.translatable("container.factory");
     public static final BooleanProperty loadedProperty = BooleanProperty.of("loaded");
     public static final BooleanProperty enabledProperty = Properties.ENABLED;
     public static final BooleanProperty openProperty = Properties.OPEN;

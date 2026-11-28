@@ -16,7 +16,6 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.screen.slot.Slot;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
-import net.minecraft.util.math.Matrix4f;
 import se.puggan.factory.container.slot.ItemSlot;
 import se.puggan.factory.container.slot.ReceiptSlot;
 
@@ -59,8 +58,8 @@ public class FactoryScreen extends HandledScreen<FactoryContainer> {
     }
 
     public void rePositionButtons() {
-        recipeButton.setPos(x + rButtonX, y + rButtonY);
-        enabledButton.setPos(x + eButtonX, y + eButtonY);
+        recipeButton.setPosition(x + rButtonX, y + rButtonY);
+        enabledButton.setPosition(x + eButtonX, y + eButtonY);
     }
 
     public void enable() {
@@ -135,12 +134,12 @@ public class FactoryScreen extends HandledScreen<FactoryContainer> {
                 }
                 ItemStack fakeStack = new ItemStack(iSlot.lockedItem, 1);
                 if (!ghostItems) {
-                    RenderSystem.backupProjectionMatrix();
-                    RenderSystem.setProjectionMatrix(Matrix4f.translate(this.x, this.y, 0.0F));
+                    matrices.push();
+                    matrices.translate(this.x, this.y, 0.0F);
                     ghostItems = true;
                 }
                 RenderSystem.depthFunc(515);
-                itemRenderer.renderGuiItemIcon(fakeStack, slot.x, slot.y);
+                itemRenderer.renderGuiItemIcon(matrices, fakeStack, slot.x, slot.y);
                 RenderSystem.depthFunc(516);
                 int alpha = (int) (0.7 * 0xff);
                 int red = 0x8b;
@@ -152,7 +151,7 @@ public class FactoryScreen extends HandledScreen<FactoryContainer> {
         }
         if (ghostItems) {
             RenderSystem.depthFunc(515);
-            RenderSystem.restoreProjectionMatrix();
+            matrices.pop();
         }
 
         recipeBookGui.drawGhostSlots(matrices, x, y, true, partialTicks);
@@ -164,7 +163,7 @@ public class FactoryScreen extends HandledScreen<FactoryContainer> {
 
     @Override
     protected void drawBackground(MatrixStack matrices, float partialTicks, int mouseX, int mouseY) {
-        RenderSystem.setShader(GameRenderer::getPositionTexShader);
+        RenderSystem.setShader(GameRenderer::getPositionTexProgram);
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
         RenderSystem.setShaderTexture(0, GUI_MAP);
         this.drawTexture(matrices, x, y, 0, 0, this.backgroundWidth, this.backgroundHeight);
@@ -192,7 +191,7 @@ public class FactoryScreen extends HandledScreen<FactoryContainer> {
             }
         }
 
-        RenderSystem.setShader(GameRenderer::getPositionTexShader);
+        RenderSystem.setShader(GameRenderer::getPositionTexProgram);
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
         RenderSystem.setShaderTexture(0, GUI_MAP);
         for (Slot slot : disabledSlots) {

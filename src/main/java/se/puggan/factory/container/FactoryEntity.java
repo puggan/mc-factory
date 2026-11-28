@@ -27,7 +27,7 @@ import net.minecraft.recipe.ShapelessRecipe;
 import net.minecraft.screen.ScreenHandler;
 import net.minecraft.server.network.ServerPlayerEntity;
 import net.minecraft.state.property.BooleanProperty;
-import net.minecraft.text.TranslatableText;
+import net.minecraft.text.Text;
 import net.minecraft.util.collection.DefaultedList;
 import net.minecraft.util.math.BlockPos;
 import net.minecraft.util.math.Direction;
@@ -65,7 +65,7 @@ public class FactoryEntity extends LootableContainerBlockEntity implements Recip
     }
 
     @Override
-    protected TranslatableText getContainerName() {
+    protected Text getContainerName() {
         return FactoryBlock.menuTitle;
     }
 
@@ -273,7 +273,7 @@ public class FactoryEntity extends LootableContainerBlockEntity implements Recip
 
         accept = true;
         if (forceUpdate) {
-            setStack(resultSlotIndex, recipe.craft(ci));
+            setStack(resultSlotIndex, recipe.craft(ci, world.getRegistryManager()));
         }
 
         for (int i = 0; i < 9; i++) {
@@ -326,7 +326,7 @@ public class FactoryEntity extends LootableContainerBlockEntity implements Recip
             return;
         }
 
-        setStack(resultSlotIndex, recipe.craft(ci));
+        setStack(resultSlotIndex, recipe.craft(ci, world.getRegistryManager()));
     }
 
     /**
@@ -342,7 +342,7 @@ public class FactoryEntity extends LootableContainerBlockEntity implements Recip
             return false;
         }
 
-        ItemStack crafted = recipe.craft(ci);
+        ItemStack crafted = recipe.craft(ci, world.getRegistryManager());
         ItemStack outputStack = getStack(outputSlotIndex);
         if (outputStack.isEmpty()) {
             setStack(outputSlotIndex, crafted);
