@@ -77,12 +77,10 @@ public class FactoryEntity extends LootableContainerBlockEntity implements Recip
         return new FactoryContainer(windowId, playerInventory, this);
     }
 
-    @NotNull
     @Override
-    public NbtCompound writeNbt(NbtCompound compound) {
+    protected void writeNbt(NbtCompound compound) {
         super.writeNbt(compound);
         Inventories.writeNbt(compound, content);
-        return compound;
     }
 
     @Override
