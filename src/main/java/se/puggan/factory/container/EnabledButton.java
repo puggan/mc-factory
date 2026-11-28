@@ -47,7 +47,7 @@ public class EnabledButton extends ImageButton {
          */
         RenderSystem.disableDepthTest();
         float textureX = enabled ? 177 : 198;
-        float textureY = isHovered() ? 19 : 0;
+        float textureY = isHoveredOrFocused() ? 19 : 0;
 
         blit(p_230431_1_, x, y, textureX, textureY, width, height, 256, 256);
         RenderSystem.enableDepthTest();

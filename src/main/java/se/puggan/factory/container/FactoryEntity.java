@@ -81,12 +81,10 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
         return new FactoryContainer(windowId, playerInventory, this);
     }
 
-    @Nonnull
     @Override
-    public CompoundTag save(CompoundTag compound) {
-        super.save(compound);
+    protected void saveAdditional(@Nonnull CompoundTag compound) {
+        super.saveAdditional(compound);
         ContainerHelper.saveAllItems(compound, content);
-        return compound;
     }
 
     @Override
