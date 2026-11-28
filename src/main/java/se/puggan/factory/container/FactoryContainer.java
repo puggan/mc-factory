@@ -11,6 +11,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.recipebook.ServerPlaceRecipe;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Prediction;
 import net.minecraft.world.entity.player.StackedItemContents;
 import net.minecraft.world.inventory.AbstractCraftingMenu;
 import net.minecraft.world.inventory.ContainerInput;
@@ -281,7 +282,7 @@ public class FactoryContainer extends AbstractCraftingMenu {
                 if (slot instanceof ItemSlot) {
                     ItemStack stack = slot.getItem();
                     if (!stack.isEmpty()) {
-                        pInventory.placeItemBackInInventory(stack);
+                        pInventory.placeItemBackInInventory(stack, Prediction.SERVER_ONLY);
                     }
                     ((ItemSlot) slot).enabled = false;
                 }
