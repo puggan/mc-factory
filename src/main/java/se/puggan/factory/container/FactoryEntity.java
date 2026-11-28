@@ -6,13 +6,13 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import net.minecraftforge.common.capabilities.Capability;
 import net.minecraftforge.common.util.LazyOptional;
-import net.minecraftforge.items.CapabilityItemHandler;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
 import net.minecraftforge.items.IItemHandler;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.TranslatableComponent;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.WorldlyContainer;
 import net.minecraft.world.entity.player.Inventory;
@@ -69,7 +69,7 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
     }
 
     @Override
-    protected TranslatableComponent getDefaultName() {
+    protected Component getDefaultName() {
         return FactoryBlock.menuTitle;
     }
 
@@ -279,7 +279,7 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
 
         accept = true;
         if (forceUpdate) {
-            setItem(resultSlotIndex, recipe.assemble(ci));
+            setItem(resultSlotIndex, recipe.assemble(ci, level.registryAccess()));
         }
 
         for (int i = 0; i < 9; i++) {
@@ -332,7 +332,7 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
             return;
         }
 
-        setItem(resultSlotIndex, recipe.assemble(ci));
+        setItem(resultSlotIndex, recipe.assemble(ci, level.registryAccess()));
     }
 
     /**
@@ -348,7 +348,7 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
             return false;
         }
 
-        ItemStack crafted = recipe.assemble(ci);
+        ItemStack crafted = recipe.assemble(ci, level.registryAccess());
         ItemStack outputStack = getItem(outputSlotIndex);
         if (outputStack.isEmpty()) {
             setItem(outputSlotIndex, crafted);
@@ -497,7 +497,7 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
     @Nonnull
     @Override
     public <T> LazyOptional<T> getCapability(@Nonnull Capability<T> capability, @Nullable Direction facing) {
-        if (!this.remove && capability == CapabilityItemHandler.ITEM_HANDLER_CAPABILITY) {
+        if (!this.remove && capability == ForgeCapabilities.ITEM_HANDLER) {
             return itemHandlerOptional.cast();
         }
         return super.getCapability(capability, facing);

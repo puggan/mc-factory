@@ -4,7 +4,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.network.NetworkHooks;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.TranslatableComponent;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.Container;
 import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionHand;
@@ -29,7 +29,7 @@ import se.puggan.factory.Factory;
 import se.puggan.factory.container.FactoryEntity;
 
 public class FactoryBlock extends BaseEntityBlock {
-    public static final TranslatableComponent menuTitle = new TranslatableComponent("container.factory");
+    public static final Component menuTitle = Component.translatable("container.factory");
     public static final BooleanProperty loadedProperty = BooleanProperty.create("loaded");
     public static final BooleanProperty enabledProperty = BlockStateProperties.ENABLED;
     public static final BooleanProperty openProperty = BlockStateProperties.OPEN;
@@ -75,7 +75,7 @@ public class FactoryBlock extends BaseEntityBlock {
         FactoryEntity entity = (FactoryEntity) blockEntity;
 
         // Sends the position, read by the client side FactoryContainer(int, Inventory, FriendlyByteBuf)
-        NetworkHooks.openGui((ServerPlayer) player, entity, pos);
+        NetworkHooks.openScreen((ServerPlayer) player, entity, pos);
 
         //NamedScreenHandlerFactory container = state.createScreenHandlerFactory(world, pos);
         //player.openHandledScreen(container);

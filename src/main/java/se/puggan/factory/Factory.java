@@ -4,11 +4,12 @@ import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.BlockItem;
-import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraftforge.common.extensions.IForgeMenuType;
+import net.minecraftforge.event.CreativeModeTabEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
@@ -33,12 +34,12 @@ public class Factory {
 
     public static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(ForgeRegistries.BLOCKS, MOD_ID);
     public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, MOD_ID);
-    public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES = DeferredRegister.create(ForgeRegistries.BLOCK_ENTITIES, MOD_ID);
-    public static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(ForgeRegistries.CONTAINERS, MOD_ID);
+    public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES = DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES, MOD_ID);
+    public static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(ForgeRegistries.MENU_TYPES, MOD_ID);
 
     public static final RegistryObject<FactoryBlock> BLOCK = BLOCKS.register("factory", FactoryBlock::new);
     public static final RegistryObject<Item> ITEM = ITEMS.register("factory",
-            () -> new BlockItem(BLOCK.get(), new Item.Properties().tab(CreativeModeTab.TAB_REDSTONE)));
+            () -> new BlockItem(BLOCK.get(), new Item.Properties()));
     public static final RegistryObject<BlockEntityType<FactoryEntity>> BLOCK_ENTITY = BLOCK_ENTITIES.register("factory",
             () -> BlockEntityType.Builder.of(FactoryEntity::new, BLOCK.get()).build(null));
     /** The client side menu is created from the block position sent by NetworkHooks.openGui() */
@@ -52,7 +53,14 @@ public class Factory {
         BLOCK_ENTITIES.register(modEventBus);
         MENUS.register(modEventBus);
         modEventBus.addListener(this::setupClient);
+        modEventBus.addListener(Factory::addToCreativeTab);
         FactoryNetwork.init();
+    }
+
+    private static void addToCreativeTab(CreativeModeTabEvent.BuildContents event) {
+        if (event.getTab() == CreativeModeTabs.REDSTONE_BLOCKS) {
+            event.accept(ITEM);
+        }
     }
 
     private void setupClient(final FMLClientSetupEvent event) {

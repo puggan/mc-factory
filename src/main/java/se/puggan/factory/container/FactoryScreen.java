@@ -2,7 +2,6 @@ package se.puggan.factory.container;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.math.Matrix4f;
 import java.util.List;
 import java.util.Stack;
 import net.minecraft.client.gui.GuiComponent;
@@ -134,12 +133,12 @@ public class FactoryScreen extends AbstractContainerScreen<FactoryContainer> {
                 }
                 ItemStack fakeStack = new ItemStack(iSlot.lockedItem, 1);
                 if (!ghostItems) {
-                    RenderSystem.backupProjectionMatrix();
-                    RenderSystem.setProjectionMatrix(Matrix4f.createTranslateMatrix(this.leftPos, this.topPos, 0.0F));
+                    matrices.pushPose();
+                    matrices.translate(this.leftPos, this.topPos, 0.0F);
                     ghostItems = true;
                 }
                 RenderSystem.depthFunc(515);
-                itemRenderer.renderGuiItem(fakeStack, slot.x, slot.y);
+                itemRenderer.renderGuiItem(matrices, fakeStack, slot.x, slot.y);
                 RenderSystem.depthFunc(516);
                 int alpha = (int) (0.7 * 0xff);
                 int red = 0x8b;
@@ -151,7 +150,7 @@ public class FactoryScreen extends AbstractContainerScreen<FactoryContainer> {
         }
         if (ghostItems) {
             RenderSystem.depthFunc(515);
-            RenderSystem.restoreProjectionMatrix();
+            matrices.popPose();
         }
 
         recipeBookGui.renderGhostRecipe(matrices, leftPos, topPos, true, partialTicks);

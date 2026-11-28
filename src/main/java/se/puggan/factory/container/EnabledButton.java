@@ -36,9 +36,8 @@ public class EnabledButton extends ImageButton {
     }
 
     @Override
-    public void renderButton(PoseStack p_230431_1_, int p_renderButton_1_, int p_renderButton_2_, float p_renderButton_3_) {
-        Minecraft minecraft = Minecraft.getInstance();
-        minecraft.getTextureManager().bindForSetup(FactoryScreen.GUI_MAP);
+    public void renderWidget(PoseStack p_230431_1_, int p_renderButton_1_, int p_renderButton_2_, float p_renderButton_3_) {
+        RenderSystem.setShaderTexture(0, FactoryScreen.GUI_MAP);
         /*
          * Green button: 177, 0, 20, 18
          * Green pressed button: 177, 19, 20, 18
@@ -49,7 +48,7 @@ public class EnabledButton extends ImageButton {
         float textureX = enabled ? 177 : 198;
         float textureY = isHoveredOrFocused() ? 19 : 0;
 
-        blit(p_230431_1_, x, y, textureX, textureY, width, height, 256, 256);
+        blit(p_230431_1_, getX(), getY(), textureX, textureY, width, height, 256, 256);
         RenderSystem.enableDepthTest();
     }
 }

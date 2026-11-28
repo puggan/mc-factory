@@ -18,4 +18,9 @@ public class DummyContainer extends AbstractContainerMenu {
     @Override
     public void slotsChanged(Container inventoryIn) {
     }
+
+    @Override
+    public net.minecraft.world.item.ItemStack quickMoveStack(Player player, int slot) {
+        return net.minecraft.world.item.ItemStack.EMPTY;
+    }
 }
