@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.TreeMap;
 import java.util.TreeSet;
-import net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerFactory;
+import net.fabricmc.fabric.api.menu.v1.ExtendedMenuProvider;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.NonNullList;
@@ -42,7 +42,7 @@ import se.puggan.factory.blocks.FactoryBlock;
 import se.puggan.factory.util.IntPair;
 
 // implements ISidedInventory
-public class FactoryEntity extends RandomizableContainerBlockEntity implements RecipeCraftingHolder, StackedContentsCompatible, WorldlyContainer, ExtendedScreenHandlerFactory<BlockPos> {
+public class FactoryEntity extends RandomizableContainerBlockEntity implements RecipeCraftingHolder, StackedContentsCompatible, WorldlyContainer, ExtendedMenuProvider<BlockPos> {
     public static final int resultSlotIndex = 9;
     public static final int outputSlotIndex = 19;
     public final int SIZE = 20;
@@ -272,7 +272,7 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
 
         accept = true;
         if (forceUpdate) {
-            setItem(resultSlotIndex, recipe.value().assemble(ci, level.registryAccess()));
+            setItem(resultSlotIndex, recipe.value().assemble(ci));
         }
 
         for (int i = 0; i < 9; i++) {
@@ -326,7 +326,7 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
             return;
         }
 
-        setItem(resultSlotIndex, recipe.value().assemble(ci, level.registryAccess()));
+        setItem(resultSlotIndex, recipe.value().assemble(ci));
     }
 
     /**
@@ -338,7 +338,7 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
             return false;
         }
 
-        ItemStack crafted = recipe.value().assemble(ci, level.registryAccess());
+        ItemStack crafted = recipe.value().assemble(ci);
         ItemStack outputStack = getItem(outputSlotIndex);
         if (outputStack.isEmpty()) {
             setItem(outputSlotIndex, crafted);

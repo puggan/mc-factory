@@ -3,11 +3,11 @@ package se.puggan.factory;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.api.DedicatedServerModInitializer;
 import net.fabricmc.api.ModInitializer;
-import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
+import net.fabricmc.fabric.api.creativetab.v1.CreativeModeTabEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
-import net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerType;
+import net.fabricmc.fabric.api.menu.v1.ExtendedMenuType;
 import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
@@ -51,13 +51,13 @@ public class Factory implements ModInitializer, DedicatedServerModInitializer, C
         ResourceKey<Item> itemKey = ResourceKey.create(Registries.ITEM, factory_id);
         BlockItem factoryItem = new BlockItem(factoryBlock, new Item.Properties().setId(itemKey).useBlockDescriptionPrefix());
         Registry.register(BuiltInRegistries.ITEM, itemKey, factoryItem);
-        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.REDSTONE_BLOCKS).register(content -> content.accept(factoryItem));
+        CreativeModeTabEvents.modifyOutputEvent(CreativeModeTabs.REDSTONE_BLOCKS).register(content -> content.accept(factoryItem));
 
         blockEntityType = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, factory_id, FabricBlockEntityTypeBuilder.create(FactoryEntity::new, factoryBlock).build());
 
-        containerType = Registry.register(BuiltInRegistries.MENU, factory_id, new ExtendedScreenHandlerType<>(FactoryContainer::new, BlockPos.STREAM_CODEC));
+        containerType = Registry.register(BuiltInRegistries.MENU, factory_id, new ExtendedMenuType<>(FactoryContainer::new, BlockPos.STREAM_CODEC));
 
-        PayloadTypeRegistry.playC2S().register(StateEnabledMessage.ID, StateEnabledMessage.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(StateEnabledMessage.ID, StateEnabledMessage.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(StateEnabledMessage.ID, StateEnabledMessage::receiveFromClient);
     }
 
