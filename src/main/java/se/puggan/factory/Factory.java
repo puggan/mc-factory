@@ -1,60 +1,61 @@
 package se.puggan.factory;
 
-import net.fabricmc.api.ClientModInitializer;
-import net.fabricmc.api.DedicatedServerModInitializer;
-import net.fabricmc.api.ModInitializer;
-import net.fabricmc.fabric.api.client.screenhandler.v1.ScreenRegistry;
-import net.fabricmc.fabric.api.network.ServerSidePacketRegistry;
-import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
-import net.fabricmc.fabric.api.screenhandler.v1.ScreenHandlerRegistry;
-import net.minecraft.block.entity.BlockEntityType;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemGroup;
-import net.minecraft.screen.ScreenHandlerType;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.registry.Registry;
+import net.minecraft.client.gui.screens.MenuScreens;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraftforge.common.extensions.IForgeContainerType;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
+import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import net.minecraftforge.fmllegacy.RegistryObject;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import se.puggan.factory.blocks.FactoryBlock;
 import se.puggan.factory.container.FactoryContainer;
 import se.puggan.factory.container.FactoryEntity;
 import se.puggan.factory.container.FactoryScreen;
-import se.puggan.factory.network.StateEnabledMessage;
+import se.puggan.factory.network.FactoryNetwork;
 
-public class Factory implements ModInitializer, DedicatedServerModInitializer, ClientModInitializer {
-    // Directly reference a log4j logger.
+// The value here should match an entry in the META-INF/mods.toml file
+@Mod("factory")
+public class Factory {
     public static final Logger LOGGER = LogManager.getLogger();
     public static String MOD_ID = "factory";
-    public static Identifier factory_id = new Identifier(MOD_ID, MOD_ID);
+    public static ResourceLocation factory_id = new ResourceLocation(MOD_ID, MOD_ID);
 
-    public static ScreenHandlerType<FactoryContainer> containerType;
-    public static BlockEntityType<FactoryEntity> blockEntityType;
-    public static FactoryBlock factoryBlock;
+    public static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(ForgeRegistries.BLOCKS, MOD_ID);
+    public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, MOD_ID);
+    public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES = DeferredRegister.create(ForgeRegistries.BLOCK_ENTITIES, MOD_ID);
+    public static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(ForgeRegistries.CONTAINERS, MOD_ID);
+
+    public static final RegistryObject<FactoryBlock> BLOCK = BLOCKS.register("factory", FactoryBlock::new);
+    public static final RegistryObject<Item> ITEM = ITEMS.register("factory",
+            () -> new BlockItem(BLOCK.get(), new Item.Properties().tab(CreativeModeTab.TAB_REDSTONE)));
+    public static final RegistryObject<BlockEntityType<FactoryEntity>> BLOCK_ENTITY = BLOCK_ENTITIES.register("factory",
+            () -> BlockEntityType.Builder.of(FactoryEntity::new, BLOCK.get()).build(null));
+    /** The client side menu is created from the block position sent by NetworkHooks.openGui() */
+    public static final RegistryObject<MenuType<FactoryContainer>> MENU = MENUS.register("factory",
+            () -> IForgeContainerType.create(FactoryContainer::new));
 
     public Factory() {
+        IEventBus modEventBus = FMLJavaModLoadingContext.get().getModEventBus();
+        BLOCKS.register(modEventBus);
+        ITEMS.register(modEventBus);
+        BLOCK_ENTITIES.register(modEventBus);
+        MENUS.register(modEventBus);
+        modEventBus.addListener(this::setupClient);
+        FactoryNetwork.init();
     }
 
-    public void onInitialize() {
-        factoryBlock = new FactoryBlock();
-        Registry.register(Registry.BLOCK, factory_id, factoryBlock);
-
-        Item.Settings itemSetting = new Item.Settings().group(ItemGroup.REDSTONE);
-        Registry.register(Registry.ITEM, factory_id, new BlockItem(factoryBlock, itemSetting));
-
-        blockEntityType = Registry.register(Registry.BLOCK_ENTITY_TYPE, factory_id, FabricBlockEntityTypeBuilder.create(FactoryEntity::new, factoryBlock).build(null));
-
-        containerType = ScreenHandlerRegistry.registerExtended(factory_id, FactoryContainer::new);
-
-        ServerSidePacketRegistry.INSTANCE.register(factory_id, StateEnabledMessage::receiveFromClient);
-    }
-
-    @Override
-    public void onInitializeClient() {
-        ScreenRegistry.register(containerType, FactoryScreen::new);
-    }
-
-    @Override
-    public void onInitializeServer() {
+    private void setupClient(final FMLClientSetupEvent event) {
+        event.enqueueWork(() -> MenuScreens.register(MENU.get(), FactoryScreen::new));
     }
 }

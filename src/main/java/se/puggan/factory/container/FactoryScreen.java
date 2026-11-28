@@ -1,26 +1,25 @@
 package se.puggan.factory.container;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Matrix4f;
 import java.util.List;
 import java.util.Stack;
-import net.minecraft.client.gui.DrawableHelper;
-import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.client.gui.screen.recipebook.RecipeBookWidget;
-import net.minecraft.client.gui.widget.ButtonWidget;
-import net.minecraft.client.gui.widget.TexturedButtonWidget;
-import net.minecraft.client.render.GameRenderer;
-import net.minecraft.client.util.ClientPlayerTickable;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.item.ItemStack;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.text.Text;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.math.Matrix4f;
+import net.minecraft.client.gui.GuiComponent;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.ImageButton;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.recipebook.RecipeBookComponent;
+import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
 import se.puggan.factory.container.slot.ItemSlot;
 import se.puggan.factory.container.slot.ReceiptSlot;
 
-public class FactoryScreen extends HandledScreen<FactoryContainer> {
+public class FactoryScreen extends AbstractContainerScreen<FactoryContainer> {
     /**
      * name: x, y, w, h.
      * background: 0, 0, 176, 166
@@ -31,36 +30,36 @@ public class FactoryScreen extends HandledScreen<FactoryContainer> {
      * Red button: 198, 0, 20, 18
      * Red pressed button: 198, 19, 20, 18
      */
-    public static final Identifier GUI_MAP = new Identifier("factory:textures/gui/factory_map.png");
-    private static final Identifier RECIPE_BUTTON_TEXTURE = new Identifier("textures/gui/recipe_button.png");
-    private final RecipeBookWidget recipeBookGui = new RecipeBookWidget();
+    public static final ResourceLocation GUI_MAP = new ResourceLocation("factory:textures/gui/factory_map.png");
+    private static final ResourceLocation RECIPE_BUTTON_TEXTURE = new ResourceLocation("textures/gui/recipe_button.png");
+    private final RecipeBookComponent recipeBookGui = new RecipeBookComponent();
 
     private boolean enabled;
     private final FactoryContainer fContainer;
     private EnabledButton enabledButton;
-    private TexturedButtonWidget recipeButton;
+    private ImageButton recipeButton;
     private final int rButtonX = 150;
     private final int rButtonY = 33;
     private final int eButtonX = 60;
     private final int eButtonY = 33;
 
-    public FactoryScreen(FactoryContainer container, PlayerInventory inv, Text name) {
+    public FactoryScreen(FactoryContainer container, Inventory inv, Component name) {
         super(container, inv, name);
         fContainer = container;
         fContainer.addScreen(this);
         enabled = fContainer.isEnabled();
     }
 
-    public void recipeToggle(ButtonWidget button) {
-        recipeBookGui.reset();
-        recipeBookGui.toggleOpen();
-        x = recipeBookGui.findLeftEdge(width, backgroundWidth);
+    public void recipeToggle(Button button) {
+        recipeBookGui.initVisuals();
+        recipeBookGui.toggleVisibility();
+        leftPos = recipeBookGui.updateScreenPosition(width, imageWidth);
         rePositionButtons();
     }
 
     public void rePositionButtons() {
-        recipeButton.setPos(x + rButtonX, y + rButtonY);
-        enabledButton.setPos(x + eButtonX, y + eButtonY);
+        recipeButton.setPosition(leftPos + rButtonX, topPos + rButtonY);
+        enabledButton.setPosition(leftPos + eButtonX, topPos + eButtonY);
     }
 
     public void enable() {
@@ -84,16 +83,16 @@ public class FactoryScreen extends HandledScreen<FactoryContainer> {
                 fContainer::deactivate
         );
 
-        addDrawableChild(enabledButton);
+        addRenderableWidget(enabledButton);
 
-        if (client == null) {
+        if (minecraft == null) {
             throw new RuntimeException("Minecraft is null");
         }
 
-        recipeBookGui.initialize(width, height, client, false, fContainer);
-        addDrawableChild(recipeBookGui);
+        recipeBookGui.init(width, height, minecraft, false, fContainer);
+        addRenderableWidget(recipeBookGui);
         setFocused(recipeBookGui);
-        recipeButton = new TexturedButtonWidget(
+        recipeButton = new ImageButton(
                 rButtonX,
                 rButtonY,
                 20,
@@ -105,18 +104,18 @@ public class FactoryScreen extends HandledScreen<FactoryContainer> {
                 this::recipeToggle
         );
 
-        addDrawableChild(recipeButton);
-        x = recipeBookGui.findLeftEdge(width, backgroundWidth);
+        addRenderableWidget(recipeButton);
+        leftPos = recipeBookGui.updateScreenPosition(width, imageWidth);
         rePositionButtons();
     }
 
     @Override
-    protected void handledScreenTick() {
-        super.handledScreenTick();
-        this.recipeBookGui.update();
+    protected void containerTick() {
+        super.containerTick();
+        this.recipeBookGui.tick();
     }
 
-    public void render(MatrixStack matrices, int mouseX, int mouseY, float partialTicks) {
+    public void render(PoseStack matrices, int mouseX, int mouseY, float partialTicks) {
         renderBackground(matrices);
         recipeBookGui.render(matrices, mouseX, mouseY, partialTicks);
         super.render(matrices, mouseX, mouseY, partialTicks);
@@ -124,8 +123,8 @@ public class FactoryScreen extends HandledScreen<FactoryContainer> {
 
         boolean ghostItems = false;
         for (int slotIndex = FactoryEntity.resultSlotIndex + 1; slotIndex < FactoryEntity.outputSlotIndex; ++slotIndex) {
-            Slot slot = handler.slots.get(slotIndex);
-            if (slot.hasStack()) {
+            Slot slot = menu.slots.get(slotIndex);
+            if (slot.hasItem()) {
                 continue;
             }
             if (slot instanceof ItemSlot) {
@@ -136,18 +135,18 @@ public class FactoryScreen extends HandledScreen<FactoryContainer> {
                 ItemStack fakeStack = new ItemStack(iSlot.lockedItem, 1);
                 if (!ghostItems) {
                     RenderSystem.backupProjectionMatrix();
-                    RenderSystem.setProjectionMatrix(Matrix4f.translate(this.x, this.y, 0.0F));
+                    RenderSystem.setProjectionMatrix(Matrix4f.createTranslateMatrix(this.leftPos, this.topPos, 0.0F));
                     ghostItems = true;
                 }
                 RenderSystem.depthFunc(515);
-                itemRenderer.renderGuiItemIcon(fakeStack, slot.x, slot.y);
+                itemRenderer.renderGuiItem(fakeStack, slot.x, slot.y);
                 RenderSystem.depthFunc(516);
                 int alpha = (int) (0.7 * 0xff);
                 int red = 0x8b;
                 int blue = 0x8b;
                 int green = 0x8b;
                 int color = ((alpha * 0x100 + red) * 0x100 + blue) * 0x100 + green;
-                DrawableHelper.fill(matrices, slot.x, slot.y, slot.x + 15, slot.y + 15, color);
+                GuiComponent.fill(matrices, slot.x, slot.y, slot.x + 15, slot.y + 15, color);
             }
         }
         if (ghostItems) {
@@ -155,27 +154,27 @@ public class FactoryScreen extends HandledScreen<FactoryContainer> {
             RenderSystem.restoreProjectionMatrix();
         }
 
-        recipeBookGui.drawGhostSlots(matrices, x, y, true, partialTicks);
-        drawMouseoverTooltip(matrices, mouseX, mouseY);
-        recipeBookGui.drawTooltip(matrices, x, y, mouseX, mouseY);
+        recipeBookGui.renderGhostRecipe(matrices, leftPos, topPos, true, partialTicks);
+        renderTooltip(matrices, mouseX, mouseY);
+        recipeBookGui.renderTooltip(matrices, leftPos, topPos, mouseX, mouseY);
 
-        focusOn(recipeBookGui);
+        magicalSpecialHackyFocus(recipeBookGui);
     }
 
     @Override
-    protected void drawBackground(MatrixStack matrices, float partialTicks, int mouseX, int mouseY) {
+    protected void renderBg(PoseStack matrices, float partialTicks, int mouseX, int mouseY) {
         RenderSystem.setShader(GameRenderer::getPositionTexShader);
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
         RenderSystem.setShaderTexture(0, GUI_MAP);
-        this.drawTexture(matrices, x, y, 0, 0, this.backgroundWidth, this.backgroundHeight);
+        this.blit(matrices, leftPos, topPos, 0, 0, this.imageWidth, this.imageHeight);
     }
 
-    private void renderSlotsBackgrounds(MatrixStack matrices) {
+    private void renderSlotsBackgrounds(PoseStack matrices) {
         List<Slot> normalSlots = new Stack<>();
         List<Slot> disabledSlots = new Stack<>();
         if (enabled) {
             for (int slotIndex = 0; slotIndex <= FactoryEntity.outputSlotIndex; ++slotIndex) {
-                Slot slot = handler.slots.get(slotIndex);
+                Slot slot = menu.slots.get(slotIndex);
                 if (slot instanceof ReceiptSlot) {
                     disabledSlots.add(slot);
                 } else if (slot instanceof ItemSlot) {
@@ -188,7 +187,7 @@ public class FactoryScreen extends HandledScreen<FactoryContainer> {
             }
         } else {
             for (int slotIndex = 0; slotIndex <= FactoryEntity.resultSlotIndex; ++slotIndex) {
-                normalSlots.add(handler.slots.get(slotIndex));
+                normalSlots.add(menu.slots.get(slotIndex));
             }
         }
 
@@ -197,11 +196,11 @@ public class FactoryScreen extends HandledScreen<FactoryContainer> {
         RenderSystem.setShaderTexture(0, GUI_MAP);
         for (Slot slot : disabledSlots) {
             // slot off: 151, 16, 18x18
-            drawTexture(matrices, slot.x + x - 1, slot.y + y - 1, 151, 16, 18, 18);
+            blit(matrices, slot.x + leftPos - 1, slot.y + topPos - 1, 151, 16, 18, 18);
         }
         for (Slot slot : normalSlots) {
             // slot on: 151, 83, 18x18
-            drawTexture(matrices, slot.x + x - 1, slot.y + y - 1, 151, 83, 18, 18);
+            blit(matrices, slot.x + leftPos - 1, slot.y + topPos - 1, 151, 83, 18, 18);
         }
     }
 }

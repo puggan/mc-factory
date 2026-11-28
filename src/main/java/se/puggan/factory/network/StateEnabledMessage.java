@@ -1,86 +1,72 @@
 package se.puggan.factory.network;
 
-import io.netty.buffer.Unpooled;
-import net.fabricmc.fabric.api.network.ClientSidePacketRegistry;
-import net.fabricmc.fabric.api.network.PacketContext;
-import net.minecraft.block.BlockState;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.network.PacketByteBuf;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
+import java.util.function.Supplier;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.fmllegacy.network.NetworkEvent;
 import se.puggan.factory.Factory;
 import se.puggan.factory.blocks.FactoryBlock;
 import se.puggan.factory.container.FactoryContainer;
 import se.puggan.factory.container.FactoryEntity;
 
+/**
+ * Client to server: the player toggled the enabled button.
+ */
 public class StateEnabledMessage {
-    private BlockPos pos;
+    private final BlockPos pos;
     private final boolean enabled;
 
     public StateEnabledMessage(BlockPos pos, boolean enabled) {
-        this.pos = pos;
+        this.pos = pos == null ? BlockPos.ZERO : pos;
         this.enabled = enabled;
     }
 
-    public StateEnabledMessage(PacketByteBuf pb) {
+    public StateEnabledMessage(FriendlyByteBuf pb) {
         pos = pb.readBlockPos();
         enabled = pb.readBoolean();
     }
 
-    public PacketByteBuf encode() {
-        PacketByteBuf pb = new PacketByteBuf(Unpooled.buffer());
-        encode(pb);
-        return pb;
-    }
-
-    public void encode(PacketByteBuf pb) {
+    public void encode(FriendlyByteBuf pb) {
         pb.writeBlockPos(pos);
         pb.writeBoolean(enabled);
     }
 
-    public void handle(PacketContext context) {
-        PlayerEntity player = context.getPlayer();
+    public void handle(Supplier<NetworkEvent.Context> contextSupplier) {
+        NetworkEvent.Context context = contextSupplier.get();
+        context.enqueueWork(() -> apply(context.getSender()));
+        context.setPacketHandled(true);
+    }
 
+    private void apply(ServerPlayer player) {
         if (player == null) {
             Factory.LOGGER.error("StateEnabledMessage.handle() no sender");
             return;
         }
 
-        World world = player.world;
-        if (world.isClient) {
-            Factory.LOGGER.error("StateEnabledMessage.handle() is not server");
-            return;
-        }
-
-        if (!(player.currentScreenHandler instanceof FactoryContainer)) {
+        Level world = player.level;
+        if (!(player.containerMenu instanceof FactoryContainer fc)) {
             Factory.LOGGER.error("StateEnabledMessage.handle() Container not opened");
             return;
         }
 
-        FactoryContainer fc = (FactoryContainer) player.currentScreenHandler;
         FactoryEntity fi = fc.fInventory;
+        BlockPos target = pos.equals(BlockPos.ZERO) ? fi.getBlockPos() : pos;
 
-        if (pos.equals(BlockPos.ZERO)) {
-            pos = fi.getPos();
+        BlockState bs = world.getBlockState(target);
+        if (!bs.hasProperty(FactoryBlock.enabledProperty)) {
+            Factory.LOGGER.error("StateEnabledMessage.handle() bad BS at " + target);
+            return;
         }
 
-        BlockState bs = world.getBlockState(pos);
-        if (!bs.contains(FactoryBlock.enabledProperty)) {
-            Factory.LOGGER.error("StateEnabledMessage.handle() bad BS at " + pos.toString());
-        }
-
-        world.setBlockState(pos, bs.with(FactoryBlock.enabledProperty, enabled));
+        world.setBlockAndUpdate(target, bs.setValue(FactoryBlock.enabledProperty, enabled));
 
         fc.updateEnabled(false);
     }
 
     public static void sendToServer(BlockPos pos, boolean enabled) {
-        StateEnabledMessage message = new StateEnabledMessage(pos, enabled);
-        ClientSidePacketRegistry.INSTANCE.sendToServer(Factory.factory_id, message.encode());
-    }
-
-    public static void receiveFromClient(PacketContext packetContext, PacketByteBuf attachedData) {
-        StateEnabledMessage message = new StateEnabledMessage(attachedData);
-        message.handle(packetContext);
+        FactoryNetwork.CHANNEL.sendToServer(new StateEnabledMessage(pos, enabled));
     }
 }

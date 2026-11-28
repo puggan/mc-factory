@@ -1,10 +1,10 @@
 package se.puggan.factory.container.slot;
 
-import net.minecraft.inventory.Inventory;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.screen.slot.Slot;
-import org.jetbrains.annotations.Nullable;
+import net.minecraft.world.Container;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import javax.annotation.Nullable;
 
 /**
  * A slot for a specific item, No other items can be put here
@@ -13,23 +13,23 @@ public class ItemSlot extends Slot {
     public Item lockedItem = null;
     public boolean enabled;
 
-    public ItemSlot(Inventory inventoryIn, int index, int xPosition, int yPosition, boolean enabled) {
+    public ItemSlot(Container inventoryIn, int index, int xPosition, int yPosition, boolean enabled) {
         super(inventoryIn, index, xPosition, yPosition);
         this.enabled = enabled;
     }
 
     @Override
-    public boolean isEnabled() {
+    public boolean isActive() {
         return enabled;
     }
 
     @Override
-    public boolean canInsert(ItemStack stack) {
+    public boolean mayPlace(ItemStack stack) {
         return lockedItem != null && stack.getItem() == lockedItem;
     }
 
     public void lockItem(Slot slot) {
-        lockItem(slot.getStack().getItem());
+        lockItem(slot.getItem().getItem());
     }
 
     public void lockItem(ItemStack stack) {
