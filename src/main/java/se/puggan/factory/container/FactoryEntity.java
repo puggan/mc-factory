@@ -1,28 +1,31 @@
 package se.puggan.factory.container;
 
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerFactory;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.WorldlyContainer;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.entity.player.StackedContents;
+import net.minecraft.world.entity.player.StackedItemContents;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.RecipeCraftingHolder;
 import net.minecraft.world.inventory.StackedContentsCompatible;
-import net.minecraft.world.inventory.TransientCraftingContainer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeType;
@@ -78,16 +81,16 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
     }
 
     @Override
-    protected void saveAdditional(CompoundTag compound, HolderLookup.Provider registryLookup) {
-        super.saveAdditional(compound, registryLookup);
-        ContainerHelper.saveAllItems(compound, content, registryLookup);
+    protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
+        ContainerHelper.saveAllItems(output, content);
     }
 
     @Override
-    protected void loadAdditional(CompoundTag compound, HolderLookup.Provider registryLookup) {
-        super.loadAdditional(compound, registryLookup);
+    protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
         content = NonNullList.withSize(this.getContainerSize(), ItemStack.EMPTY);
-        ContainerHelper.loadAllItems(compound, content, registryLookup);
+        ContainerHelper.loadAllItems(input, content);
     }
 
     public boolean getState(BooleanProperty bp) {
@@ -129,7 +132,7 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
     }
 
     public void _serverTick() {
-        if (level == null || level.isClientSide) {
+        if (level == null || level.isClientSide()) {
             return;
         }
 
@@ -231,7 +234,7 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
     }
 
     private boolean validateCrafting() {
-        if (level == null || level.isClientSide) {
+        if (level == null || level.isClientSide()) {
             accept = false;
             return false;
         }
@@ -260,11 +263,7 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
             forceUpdate = true;
         }
 
-        TransientCraftingContainer ci = new TransientCraftingContainer(new DummyContainer(), 3, 3);
-        for (int i = 0; i < 9; i++) {
-            ci.setItem(i, content.get(i));
-        }
-
+        CraftingInput ci = craftingInput(0);
         if (!recipe.value().matches(ci, level)) {
             recipe = null;
             accept = false;
@@ -282,10 +281,9 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
             if (templateStack.isEmpty() != inputStack.isEmpty()) {
                 return false;
             }
-            ci.setItem(i, inputStack);
         }
 
-        return recipe.value().matches(ci, level);
+        return recipe.value().matches(craftingInput(10), level);
     }
 
     @Override
@@ -293,7 +291,7 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
     public void setRecipeUsed(@Nullable RecipeHolder<?> newRecipe) {
         boolean loaded = newRecipe != null && newRecipe.value() instanceof CraftingRecipe;
         recipe = loaded ? (RecipeHolder<CraftingRecipe>) newRecipe : null;
-        if (level == null || level.isClientSide) {
+        if (level == null || level.isClientSide()) {
             return;
         }
         stateLoaded(loaded);
@@ -309,18 +307,19 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
      * not the recipe's fixed output.
      */
     public void templateOutput() {
-        TransientCraftingContainer ci = new TransientCraftingContainer(new DummyContainer(), 3, 3);
+        List<ItemStack> stacks = new ArrayList<>(9);
         for (int i = 0; i < 9; i++) {
             ItemStack stack = content.get(i);
             Item item = stack.getItem();
             if (item == null || item == Items.AIR) {
-                ci.setItem(i, ItemStack.EMPTY);
+                stacks.add(ItemStack.EMPTY);
             } else if (stack.getCount() < 1) {
-                ci.setItem(i, new ItemStack(item, 64));
+                stacks.add(new ItemStack(item, 64));
             } else {
-                ci.setItem(i, stack);
+                stacks.add(stack);
             }
         }
+        CraftingInput ci = CraftingInput.of(3, 3, stacks);
 
         if (!recipe.value().matches(ci, level)) {
             setRecipeUsed(null);
@@ -334,11 +333,7 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
      * Craft one result from the input slots into the output slot.
      */
     public boolean craftingOutput() {
-        TransientCraftingContainer ci = new TransientCraftingContainer(new DummyContainer(), 3, 3);
-        for (int i = 0; i < 9; i++) {
-            ci.setItem(i, content.get(10 + i));
-        }
-
+        CraftingInput ci = craftingInput(10);
         if (!recipe.value().matches(ci, level)) {
             return false;
         }
@@ -370,6 +365,11 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
         return true;
     }
 
+    /** The 3x3 grid starting at the given slot index (0 = template, 10 = input) */
+    private CraftingInput craftingInput(int offset) {
+        return CraftingInput.of(3, 3, new ArrayList<>(content.subList(offset, offset + 9)));
+    }
+
     @Nullable
     @Override
     public RecipeHolder<CraftingRecipe> getRecipeUsed() {
@@ -382,22 +382,19 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
             return null;
         }
 
-        TransientCraftingContainer ci = new TransientCraftingContainer(new DummyContainer(), 3, 3);
-        for (int i = 0; i < 9; i++) {
-            ci.setItem(i, content.get(i));
-        }
+        CraftingInput ci = craftingInput(0);
         if (recipe != null && recipe.value().matches(ci, level)) {
-            if (!level.isClientSide) {
+            if (!level.isClientSide()) {
                 setRecipeUsed(recipe);
             }
             return recipe;
         }
 
-        if (level.isClientSide) {
+        if (!(level instanceof ServerLevel serverLevel)) {
             return null;
         }
 
-        Optional<RecipeHolder<CraftingRecipe>> optional = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, ci, level);
+        Optional<RecipeHolder<CraftingRecipe>> optional = serverLevel.recipeAccess().getRecipeFor(RecipeType.CRAFTING, ci, level);
         if (!optional.isPresent()) {
             if (recipe != null) {
                 setRecipeUsed(null);
@@ -414,10 +411,17 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
     }
 
     @Override
-    public void fillStackedContents(StackedContents finder) {
+    public void fillStackedContents(StackedItemContents finder) {
         for (int i = 0; i < 9; i++) {
             finder.accountStack(content.get(i));
         }
+    }
+
+    @Override
+    public void preRemoveSideEffects(BlockPos blockPos, BlockState blockState) {
+        // Don't drop the recipe result, it is only a preview
+        removeItemNoUpdate(resultSlotIndex);
+        super.preRemoveSideEffects(blockPos, blockState);
     }
 
     @Override

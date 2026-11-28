@@ -12,7 +12,11 @@ import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTabs;
@@ -30,7 +34,7 @@ public class Factory implements ModInitializer, DedicatedServerModInitializer, C
     // Directly reference a log4j logger.
     public static final Logger LOGGER = LogManager.getLogger();
     public static String MOD_ID = "factory";
-    public static ResourceLocation factory_id = new ResourceLocation(MOD_ID, MOD_ID);
+    public static Identifier factory_id = Identifier.fromNamespaceAndPath(MOD_ID, MOD_ID);
 
     public static MenuType<FactoryContainer> containerType;
     public static BlockEntityType<FactoryEntity> blockEntityType;
@@ -40,14 +44,16 @@ public class Factory implements ModInitializer, DedicatedServerModInitializer, C
     }
 
     public void onInitialize() {
-        factoryBlock = new FactoryBlock();
-        Registry.register(BuiltInRegistries.BLOCK, factory_id, factoryBlock);
+        ResourceKey<net.minecraft.world.level.block.Block> blockKey = ResourceKey.create(Registries.BLOCK, factory_id);
+        factoryBlock = new FactoryBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.CRAFTING_TABLE).setId(blockKey));
+        Registry.register(BuiltInRegistries.BLOCK, blockKey, factoryBlock);
 
-        BlockItem factoryItem = new BlockItem(factoryBlock, new Item.Properties());
-        Registry.register(BuiltInRegistries.ITEM, factory_id, factoryItem);
+        ResourceKey<Item> itemKey = ResourceKey.create(Registries.ITEM, factory_id);
+        BlockItem factoryItem = new BlockItem(factoryBlock, new Item.Properties().setId(itemKey).useBlockDescriptionPrefix());
+        Registry.register(BuiltInRegistries.ITEM, itemKey, factoryItem);
         ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.REDSTONE_BLOCKS).register(content -> content.accept(factoryItem));
 
-        blockEntityType = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, factory_id, FabricBlockEntityTypeBuilder.create(FactoryEntity::new, factoryBlock).build(null));
+        blockEntityType = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, factory_id, FabricBlockEntityTypeBuilder.create(FactoryEntity::new, factoryBlock).build());
 
         containerType = Registry.register(BuiltInRegistries.MENU, factory_id, new ExtendedScreenHandlerType<>(FactoryContainer::new, BlockPos.STREAM_CODEC));
 

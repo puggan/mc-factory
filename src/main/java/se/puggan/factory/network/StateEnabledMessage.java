@@ -38,7 +38,7 @@ public record StateEnabledMessage(BlockPos pos, boolean enabled) implements Cust
         }
 
         Level world = player.level();
-        if (world.isClientSide) {
+        if (world.isClientSide()) {
             Factory.LOGGER.error("StateEnabledMessage.handle() is not server");
             return;
         }
