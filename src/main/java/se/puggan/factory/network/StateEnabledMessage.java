@@ -46,7 +46,7 @@ public class StateEnabledMessage {
             return;
         }
 
-        Level world = player.level;
+        Level world = player.level();
         if (!(player.containerMenu instanceof FactoryContainer fc)) {
             Factory.LOGGER.error("StateEnabledMessage.handle() Container not opened");
             return;

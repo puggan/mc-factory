@@ -13,6 +13,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.player.StackedContents;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.CraftingContainer;
+import net.minecraft.world.inventory.TransientCraftingContainer;
 import net.minecraft.world.inventory.RecipeBookMenu;
 import net.minecraft.world.inventory.RecipeBookType;
 import net.minecraft.world.inventory.Slot;
@@ -51,7 +52,7 @@ public class FactoryContainer extends RecipeBookMenu<CraftingContainer> {
             throw new RuntimeException("Bad inventory type, expected FactoryEntity");
         }
         fInventory = (FactoryEntity) inventory;
-        Level world = playerInventory.player.level;
+        Level world = playerInventory.player.level();
         if(world.isClientSide) {
             enabled = world.getBlockState(pos).getValue(FactoryBlock.enabledProperty);
         } else {
@@ -142,11 +143,11 @@ public class FactoryContainer extends RecipeBookMenu<CraftingContainer> {
 
     @Override
     public boolean recipeMatches(Recipe<? super CraftingContainer> recipe) {
-        CraftingContainer ci = new CraftingContainer(new DummyContainer(), 3, 3);
+        CraftingContainer ci = new TransientCraftingContainer(new DummyContainer(), 3, 3);
         for (int i = 0; i < 9; i++) {
             ci.setItem(i, fInventory.getItem(i));
         }
-        return recipe.matches(ci, pInventory.player.level);
+        return recipe.matches(ci, pInventory.player.level());
     }
 
     @Override
@@ -238,7 +239,7 @@ public class FactoryContainer extends RecipeBookMenu<CraftingContainer> {
 
     public boolean activate(boolean send) {
         //<editor-fold desc="ServerSide">
-        if (pInventory.player.level != null && !pInventory.player.level.isClientSide) {
+        if (pInventory.player.level() != null && !pInventory.player.level().isClientSide) {
             enabled = true;
             lockInput();
             return true;
@@ -274,7 +275,7 @@ public class FactoryContainer extends RecipeBookMenu<CraftingContainer> {
 
     public boolean deactivate(boolean send) {
         //<editor-fold desc="Server Side">
-        if (pInventory.player.level != null && !pInventory.player.level.isClientSide) {
+        if (pInventory.player.level() != null && !pInventory.player.level().isClientSide) {
             for (int i = FactoryEntity.resultSlotIndex + 1; i <= FactoryEntity.outputSlotIndex; i++) {
                 Slot slot = slots.get(i);
                 if (slot instanceof ItemSlot) {
@@ -325,7 +326,7 @@ public class FactoryContainer extends RecipeBookMenu<CraftingContainer> {
         }
         super.slotsChanged(inventoryIn);
 
-        if (pInventory.player.level.isClientSide) {
+        if (pInventory.player.level().isClientSide) {
             return;
         }
 

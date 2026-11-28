@@ -19,6 +19,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.StackedContents;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.CraftingContainer;
+import net.minecraft.world.inventory.TransientCraftingContainer;
 import net.minecraft.world.inventory.RecipeHolder;
 import net.minecraft.world.inventory.StackedContentsCompatible;
 import net.minecraft.world.item.Item;
@@ -266,7 +267,7 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
             forceUpdate = true;
         }
 
-        CraftingContainer ci = new CraftingContainer(new DummyContainer(), 3, 3);
+        CraftingContainer ci = new TransientCraftingContainer(new DummyContainer(), 3, 3);
         for (int i = 0; i < 9; i++) {
             ci.setItem(i, content.get(i));
         }
@@ -314,7 +315,7 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
      * not the recipe's fixed output.
      */
     public void templateOutput() {
-        CraftingContainer ci = new CraftingContainer(new DummyContainer(), 3, 3);
+        CraftingContainer ci = new TransientCraftingContainer(new DummyContainer(), 3, 3);
         for (int i = 0; i < 9; i++) {
             ItemStack stack = content.get(i);
             Item item = stack.getItem();
@@ -339,7 +340,7 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
      * Craft one result from the input slots into the output slot.
      */
     public boolean craftingOutput() {
-        CraftingContainer ci = new CraftingContainer(new DummyContainer(), 3, 3);
+        CraftingContainer ci = new TransientCraftingContainer(new DummyContainer(), 3, 3);
         for (int i = 0; i < 9; i++) {
             ci.setItem(i, content.get(10 + i));
         }
@@ -387,7 +388,7 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
             return null;
         }
 
-        CraftingContainer ci = new CraftingContainer(new DummyContainer(), 3, 3);
+        CraftingContainer ci = new TransientCraftingContainer(new DummyContainer(), 3, 3);
         for (int i = 0; i < 9; i++) {
             ci.setItem(i, content.get(i));
         }

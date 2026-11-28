@@ -1,8 +1,6 @@
 package se.puggan.factory.container;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.ImageButton;
 
 public class EnabledButton extends ImageButton {
@@ -36,19 +34,15 @@ public class EnabledButton extends ImageButton {
     }
 
     @Override
-    public void renderWidget(PoseStack p_230431_1_, int p_renderButton_1_, int p_renderButton_2_, float p_renderButton_3_) {
-        RenderSystem.setShaderTexture(0, FactoryScreen.GUI_MAP);
+    public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
         /*
          * Green button: 177, 0, 20, 18
          * Green pressed button: 177, 19, 20, 18
          * Red button: 198, 0, 20, 18
          * Red pressed button: 198, 19, 20, 18
          */
-        RenderSystem.disableDepthTest();
         float textureX = enabled ? 177 : 198;
         float textureY = isHoveredOrFocused() ? 19 : 0;
-
-        blit(p_230431_1_, getX(), getY(), textureX, textureY, width, height, 256, 256);
-        RenderSystem.enableDepthTest();
+        graphics.blit(FactoryScreen.GUI_MAP, getX(), getY(), textureX, textureY, width, height, 256, 256);
     }
 }

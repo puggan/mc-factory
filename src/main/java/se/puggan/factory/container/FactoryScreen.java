@@ -1,15 +1,13 @@
 package se.puggan.factory.container;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.List;
 import java.util.Stack;
-import net.minecraft.client.gui.GuiComponent;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.ImageButton;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.recipebook.RecipeBookComponent;
-import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
@@ -114,61 +112,46 @@ public class FactoryScreen extends AbstractContainerScreen<FactoryContainer> {
         this.recipeBookGui.tick();
     }
 
-    public void render(PoseStack matrices, int mouseX, int mouseY, float partialTicks) {
-        renderBackground(matrices);
-        recipeBookGui.render(matrices, mouseX, mouseY, partialTicks);
-        super.render(matrices, mouseX, mouseY, partialTicks);
-        renderSlotsBackgrounds(matrices);
+    @Override
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
+        renderBackground(graphics);
+        recipeBookGui.render(graphics, mouseX, mouseY, partialTicks);
+        super.render(graphics, mouseX, mouseY, partialTicks);
+        renderSlotsBackgrounds(graphics);
 
-        boolean ghostItems = false;
+        // Ghost items: show the locked item, greyed out, in empty enabled input slots
+        graphics.pose().pushPose();
+        graphics.pose().translate(this.leftPos, this.topPos, 0.0F);
         for (int slotIndex = FactoryEntity.resultSlotIndex + 1; slotIndex < FactoryEntity.outputSlotIndex; ++slotIndex) {
             Slot slot = menu.slots.get(slotIndex);
             if (slot.hasItem()) {
                 continue;
             }
-            if (slot instanceof ItemSlot) {
-                ItemSlot iSlot = (ItemSlot) slot;
-                if (!iSlot.enabled) {
+            if (slot instanceof ItemSlot iSlot) {
+                if (!iSlot.enabled || iSlot.lockedItem == null) {
                     continue;
                 }
-                ItemStack fakeStack = new ItemStack(iSlot.lockedItem, 1);
-                if (!ghostItems) {
-                    matrices.pushPose();
-                    matrices.translate(this.leftPos, this.topPos, 0.0F);
-                    ghostItems = true;
-                }
-                RenderSystem.depthFunc(515);
-                itemRenderer.renderGuiItem(matrices, fakeStack, slot.x, slot.y);
-                RenderSystem.depthFunc(516);
+                graphics.renderItem(new ItemStack(iSlot.lockedItem, 1), slot.x, slot.y);
                 int alpha = (int) (0.7 * 0xff);
-                int red = 0x8b;
-                int blue = 0x8b;
-                int green = 0x8b;
-                int color = ((alpha * 0x100 + red) * 0x100 + blue) * 0x100 + green;
-                GuiComponent.fill(matrices, slot.x, slot.y, slot.x + 15, slot.y + 15, color);
+                int color = (alpha << 24) | 0x8b8b8b;
+                graphics.fill(RenderType.guiGhostRecipeOverlay(), slot.x, slot.y, slot.x + 16, slot.y + 16, color);
             }
         }
-        if (ghostItems) {
-            RenderSystem.depthFunc(515);
-            matrices.popPose();
-        }
+        graphics.pose().popPose();
 
-        recipeBookGui.renderGhostRecipe(matrices, leftPos, topPos, true, partialTicks);
-        renderTooltip(matrices, mouseX, mouseY);
-        recipeBookGui.renderTooltip(matrices, leftPos, topPos, mouseX, mouseY);
+        recipeBookGui.renderGhostRecipe(graphics, leftPos, topPos, true, partialTicks);
+        renderTooltip(graphics, mouseX, mouseY);
+        recipeBookGui.renderTooltip(graphics, leftPos, topPos, mouseX, mouseY);
 
         magicalSpecialHackyFocus(recipeBookGui);
     }
 
     @Override
-    protected void renderBg(PoseStack matrices, float partialTicks, int mouseX, int mouseY) {
-        RenderSystem.setShader(GameRenderer::getPositionTexShader);
-        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-        RenderSystem.setShaderTexture(0, GUI_MAP);
-        this.blit(matrices, leftPos, topPos, 0, 0, this.imageWidth, this.imageHeight);
+    protected void renderBg(GuiGraphics graphics, float partialTicks, int mouseX, int mouseY) {
+        graphics.blit(GUI_MAP, leftPos, topPos, 0, 0, this.imageWidth, this.imageHeight);
     }
 
-    private void renderSlotsBackgrounds(PoseStack matrices) {
+    private void renderSlotsBackgrounds(GuiGraphics graphics) {
         List<Slot> normalSlots = new Stack<>();
         List<Slot> disabledSlots = new Stack<>();
         if (enabled) {
@@ -190,16 +173,13 @@ public class FactoryScreen extends AbstractContainerScreen<FactoryContainer> {
             }
         }
 
-        RenderSystem.setShader(GameRenderer::getPositionTexShader);
-        RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
-        RenderSystem.setShaderTexture(0, GUI_MAP);
         for (Slot slot : disabledSlots) {
             // slot off: 151, 16, 18x18
-            blit(matrices, slot.x + leftPos - 1, slot.y + topPos - 1, 151, 16, 18, 18);
+            graphics.blit(GUI_MAP, slot.x + leftPos - 1, slot.y + topPos - 1, 151, 16, 18, 18);
         }
         for (Slot slot : normalSlots) {
             // slot on: 151, 83, 18x18
-            blit(matrices, slot.x + leftPos - 1, slot.y + topPos - 1, 151, 83, 18, 18);
+            graphics.blit(GUI_MAP, slot.x + leftPos - 1, slot.y + topPos - 1, 151, 83, 18, 18);
         }
     }
 }
