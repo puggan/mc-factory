@@ -1,23 +1,17 @@
 package se.puggan.factory.container;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.client.gui.widget.TexturedButtonWidget;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.widget.ButtonWidget;
+import net.minecraft.text.Text;
 
-public class EnabledButton extends TexturedButtonWidget {
+public class EnabledButton extends ButtonWidget {
     public boolean enabled;
     private final Runnable onFunction;
     private final Runnable offFunction;
 
     public EnabledButton(int xIn, int yIn, boolean enabled, Runnable onPress, Runnable offPress) {
-        super(
-                xIn, yIn,
-                20, 18,
-                177, 0,
-                19,
-                FactoryScreen.GUI_MAP, (button) -> {
-                }
-        );
+        super(xIn, yIn, 20, 18, Text.empty(), (button) -> {
+        }, DEFAULT_NARRATION_SUPPLIER);
         this.enabled = enabled;
         onFunction = onPress;
         offFunction = offPress;
@@ -35,19 +29,15 @@ public class EnabledButton extends TexturedButtonWidget {
     }
 
     @Override
-    public void renderButton(MatrixStack p_230431_1_, int p_renderButton_1_, int p_renderButton_2_, float p_renderButton_3_) {
-        RenderSystem.setShaderTexture(0, FactoryScreen.GUI_MAP);
+    public void renderButton(DrawContext context, int mouseX, int mouseY, float delta) {
         /*
          * Green button: 177, 0, 20, 18
          * Green pressed button: 177, 19, 20, 18
          * Red button: 198, 0, 20, 18
          * Red pressed button: 198, 19, 20, 18
          */
-        RenderSystem.disableDepthTest();
         float textureX = enabled ? 177 : 198;
         float textureY = isHovered() ? 19 : 0;
-
-        drawTexture(p_230431_1_, getX(), getY(), textureX, textureY, width, height, 256, 256);
-        RenderSystem.enableDepthTest();
+        context.drawTexture(FactoryScreen.GUI_MAP, getX(), getY(), textureX, textureY, width, height, 256, 256);
     }
 }

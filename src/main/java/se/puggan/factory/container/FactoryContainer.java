@@ -51,7 +51,7 @@ public class FactoryContainer extends AbstractRecipeScreenHandler<CraftingInvent
             throw new RuntimeException("Bad inventory type, expected FactoryEntity");
         }
         fInventory = (FactoryEntity) inventory;
-        World world = playerInventory.player.world;
+        World world = playerInventory.player.getWorld();
         if(world.isClient) {
             enabled = world.getBlockState(pos).get(FactoryBlock.enabledProperty);
         } else {
@@ -146,7 +146,7 @@ public class FactoryContainer extends AbstractRecipeScreenHandler<CraftingInvent
         for (int i = 0; i < 9; i++) {
             ci.setStack(i, fInventory.getStack(i));
         }
-        return recipe.matches(ci, pInventory.player.world);
+        return recipe.matches(ci, pInventory.player.getWorld());
     }
 
     @Override
@@ -238,7 +238,7 @@ public class FactoryContainer extends AbstractRecipeScreenHandler<CraftingInvent
 
     public boolean activate(boolean send) {
         //<editor-fold desc="ServerSide">
-        if (pInventory.player.world != null && !pInventory.player.world.isClient) {
+        if (pInventory.player.getWorld() != null && !pInventory.player.getWorld().isClient) {
             enabled = true;
             lockInput();
             return true;
@@ -274,7 +274,7 @@ public class FactoryContainer extends AbstractRecipeScreenHandler<CraftingInvent
 
     public boolean deactivate(boolean send) {
         //<editor-fold desc="Server Side">
-        if (pInventory.player.world != null && !pInventory.player.world.isClient) {
+        if (pInventory.player.getWorld() != null && !pInventory.player.getWorld().isClient) {
             for (int i = FactoryEntity.resultSlotIndex + 1; i <= FactoryEntity.outputSlotIndex; i++) {
                 Slot slot = slots.get(i);
                 if (slot instanceof ItemSlot) {
@@ -325,7 +325,7 @@ public class FactoryContainer extends AbstractRecipeScreenHandler<CraftingInvent
         }
         super.onContentChanged(inventoryIn);
 
-        if (pInventory.player.world.isClient) {
+        if (pInventory.player.getWorld().isClient) {
             return;
         }
 

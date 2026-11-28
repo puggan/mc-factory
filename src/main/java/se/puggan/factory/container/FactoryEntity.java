@@ -489,7 +489,7 @@ public class FactoryEntity extends LootableContainerBlockEntity implements Recip
     @Override
     public void writeScreenOpeningData(ServerPlayerEntity serverPlayerEntity, PacketByteBuf packetByteBuf) {
         if (pos == null || pos.compareTo(BlockPos.ZERO) == 0) {
-            world = serverPlayerEntity.world;
+            world = serverPlayerEntity.getWorld();
             //pos = FactoryBlock.lastBlockPosition;
             packetByteBuf.writeBlockPos(FactoryBlock.lastBlockPosition);
         } else {
