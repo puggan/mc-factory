@@ -120,6 +120,6 @@ public class FactoryBlock extends BlockWithEntity {
 
     @Nullable
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(World world, BlockState state, BlockEntityType<T> type) {
-        return checkType(type, Factory.blockEntityType, world.isClient ? null : FactoryEntity::serverTick);
+        return validateTicker(type, Factory.blockEntityType, world.isClient ? null : FactoryEntity::serverTick);
     }
 }

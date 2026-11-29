@@ -12,6 +12,7 @@ import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.network.PacketByteBuf;
 import net.minecraft.recipe.Recipe;
+import net.minecraft.recipe.RecipeEntry;
 import net.minecraft.recipe.RecipeMatcher;
 import net.minecraft.recipe.book.RecipeBookCategory;
 import net.minecraft.screen.AbstractRecipeScreenHandler;
@@ -141,12 +142,12 @@ public class FactoryContainer extends AbstractRecipeScreenHandler<CraftingInvent
     }
 
     @Override
-    public boolean matches(Recipe<? super CraftingInventory> recipe) {
+    public boolean matches(RecipeEntry<? extends Recipe<CraftingInventory>> recipe) {
         CraftingInventory ci = new CraftingInventory(new DummyContainer(), 3, 3);
         for (int i = 0; i < 9; i++) {
             ci.setStack(i, fInventory.getStack(i));
         }
-        return recipe.matches(ci, pInventory.player.getWorld());
+        return recipe.value().matches(ci, pInventory.player.getWorld());
     }
 
     @Override

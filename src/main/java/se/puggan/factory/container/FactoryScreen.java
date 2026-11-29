@@ -28,7 +28,6 @@ public class FactoryScreen extends HandledScreen<FactoryContainer> {
      * Red pressed button: 198, 19, 20, 18
      */
     public static final Identifier GUI_MAP = new Identifier("factory:textures/gui/factory_map.png");
-    private static final Identifier RECIPE_BUTTON_TEXTURE = new Identifier("textures/gui/recipe_button.png");
     private final RecipeBookWidget recipeBookGui = new RecipeBookWidget();
 
     private boolean enabled;
@@ -94,10 +93,7 @@ public class FactoryScreen extends HandledScreen<FactoryContainer> {
                 rButtonY,
                 20,
                 18,
-                0,
-                0,
-                19,
-                RECIPE_BUTTON_TEXTURE,
+                RecipeBookWidget.BUTTON_TEXTURES,
                 this::recipeToggle
         );
 

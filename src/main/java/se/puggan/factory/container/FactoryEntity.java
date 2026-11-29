@@ -18,6 +18,7 @@ import net.minecraft.nbt.NbtCompound;
 import net.minecraft.network.PacketByteBuf;
 import net.minecraft.recipe.CraftingRecipe;
 import net.minecraft.recipe.Recipe;
+import net.minecraft.recipe.RecipeEntry;
 import net.minecraft.recipe.RecipeInputProvider;
 import net.minecraft.recipe.RecipeMatcher;
 import net.minecraft.recipe.RecipeType;
@@ -44,7 +45,7 @@ public class FactoryEntity extends LootableContainerBlockEntity implements Recip
     public static final int outputSlotIndex = 19;
     public final int SIZE = 20;
     private DefaultedList<ItemStack> content = DefaultedList.ofSize(SIZE, ItemStack.EMPTY);
-    private CraftingRecipe recipe;
+    private RecipeEntry<CraftingRecipe> recipe;
     private int timer;
     private boolean valid;
     private boolean accept;
@@ -256,7 +257,7 @@ public class FactoryEntity extends LootableContainerBlockEntity implements Recip
                 return false;
             }
             forceUpdate = true;
-        } else if (!(recipe instanceof ShapelessRecipe) && !(recipe instanceof ShapedRecipe)) {
+        } else if (!(recipe.value() instanceof ShapelessRecipe) && !(recipe.value() instanceof ShapedRecipe)) {
             forceUpdate = true;
         }
 
@@ -265,7 +266,7 @@ public class FactoryEntity extends LootableContainerBlockEntity implements Recip
             ci.setStack(i, content.get(i));
         }
 
-        if (!recipe.matches(ci, world)) {
+        if (!recipe.value().matches(ci, world)) {
             recipe = null;
             accept = false;
             return false;
@@ -273,7 +274,7 @@ public class FactoryEntity extends LootableContainerBlockEntity implements Recip
 
         accept = true;
         if (forceUpdate) {
-            setStack(resultSlotIndex, recipe.craft(ci, world.getRegistryManager()));
+            setStack(resultSlotIndex, recipe.value().craft(ci, world.getRegistryManager()));
         }
 
         for (int i = 0; i < 9; i++) {
@@ -285,13 +286,14 @@ public class FactoryEntity extends LootableContainerBlockEntity implements Recip
             ci.setStack(i, inputStack);
         }
 
-        return recipe.matches(ci, world);
+        return recipe.value().matches(ci, world);
     }
 
     @Override
-    public void setLastRecipe(@Nullable Recipe<?> newRecipe) {
-        boolean loaded = newRecipe instanceof CraftingRecipe;
-        recipe = loaded ? (CraftingRecipe) newRecipe : null;
+    @SuppressWarnings("unchecked")
+    public void setLastRecipe(@Nullable RecipeEntry<?> newRecipe) {
+        boolean loaded = newRecipe != null && newRecipe.value() instanceof CraftingRecipe;
+        recipe = loaded ? (RecipeEntry<CraftingRecipe>) newRecipe : null;
         if (world == null || world.isClient) {
             return;
         }
@@ -321,12 +323,12 @@ public class FactoryEntity extends LootableContainerBlockEntity implements Recip
             }
         }
 
-        if (!recipe.matches(ci, world)) {
+        if (!recipe.value().matches(ci, world)) {
             setLastRecipe(null);
             return;
         }
 
-        setStack(resultSlotIndex, recipe.craft(ci, world.getRegistryManager()));
+        setStack(resultSlotIndex, recipe.value().craft(ci, world.getRegistryManager()));
     }
 
     /**
@@ -338,11 +340,11 @@ public class FactoryEntity extends LootableContainerBlockEntity implements Recip
             ci.setStack(i, content.get(10 + i));
         }
 
-        if (!recipe.matches(ci, world)) {
+        if (!recipe.value().matches(ci, world)) {
             return false;
         }
 
-        ItemStack crafted = recipe.craft(ci, world.getRegistryManager());
+        ItemStack crafted = recipe.value().craft(ci, world.getRegistryManager());
         ItemStack outputStack = getStack(outputSlotIndex);
         if (outputStack.isEmpty()) {
             setStack(outputSlotIndex, crafted);
@@ -371,12 +373,12 @@ public class FactoryEntity extends LootableContainerBlockEntity implements Recip
 
     @Nullable
     @Override
-    public CraftingRecipe getLastRecipe() {
+    public RecipeEntry<CraftingRecipe> getLastRecipe() {
         return recipe;
     }
 
     @Nullable
-    public CraftingRecipe calculateRecipe() {
+    public RecipeEntry<CraftingRecipe> calculateRecipe() {
         if (world == null) {
             return null;
         }
@@ -385,7 +387,7 @@ public class FactoryEntity extends LootableContainerBlockEntity implements Recip
         for (int i = 0; i < 9; i++) {
             ci.setStack(i, content.get(i));
         }
-        if (recipe != null && recipe.matches(ci, world)) {
+        if (recipe != null && recipe.value().matches(ci, world)) {
             if (!world.isClient) {
                 setLastRecipe(recipe);
             }
@@ -396,7 +398,7 @@ public class FactoryEntity extends LootableContainerBlockEntity implements Recip
             return null;
         }
 
-        Optional<CraftingRecipe> optional = world.getRecipeManager().getFirstMatch(RecipeType.CRAFTING, ci, world);
+        Optional<RecipeEntry<CraftingRecipe>> optional = world.getRecipeManager().getFirstMatch(RecipeType.CRAFTING, ci, world);
         if (!optional.isPresent()) {
             if (recipe != null) {
                 setLastRecipe(null);
@@ -404,7 +406,7 @@ public class FactoryEntity extends LootableContainerBlockEntity implements Recip
             return null;
         }
 
-        CraftingRecipe newRecipe = optional.get();
+        RecipeEntry<CraftingRecipe> newRecipe = optional.get();
         if (newRecipe != recipe) {
             setLastRecipe(newRecipe);
         }
