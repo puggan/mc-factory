@@ -1,0 +1,10 @@
+{
+  "factory:status": {
+    "entrypoints": {
+      "common": "se.puggan.factory.compat.wthit.FactoryWthitCommon",
+      "client": "se.puggan.factory.compat.wthit.FactoryWthitClient"
+    },
+    "side": "*",
+    "required": ["factory"]
+  }
+}
