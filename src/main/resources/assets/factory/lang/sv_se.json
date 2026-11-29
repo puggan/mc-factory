@@ -6,5 +6,6 @@
   "factory.status.output_full": "Utdata full: %s",
   "factory.status.input_empty": "Saknar: %s",
   "factory.status.producing": "Tillverkar %s",
-  "config.jade.plugin_factory.status": "Fabrikens status"
+  "config.jade.plugin_factory.status": "Fabrikens status",
+  "factory.choose_result": "Flera recept passar: välj resultat"
 }

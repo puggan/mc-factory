@@ -6,5 +6,6 @@
   "factory.status.output_full": "Output full: %s",
   "factory.status.input_empty": "Input empty: %s",
   "factory.status.producing": "Producing %s",
-  "config.jade.plugin_factory.status": "Factory status"
+  "config.jade.plugin_factory.status": "Factory status",
+  "factory.choose_result": "Several recipes match: choose the result"
 }
