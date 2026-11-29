@@ -3,7 +3,7 @@
   "id": "factory",
   "version": "${version}",
 
-  "name": "Factory",
+  "name": "Workbench Factory",
   "description": "Adds the factory-block.\nThe factory-block works as a workbench, but can be loaded and unloaded with hoppers.",
   "authors": [
     "Puggan Sundragon"
