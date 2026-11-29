@@ -6,9 +6,9 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.navigation.ScreenPosition;
 import net.minecraft.client.gui.screens.inventory.AbstractRecipeBookScreen;
 import net.minecraft.client.gui.screens.recipebook.CraftingRecipeBookComponent;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
@@ -26,7 +26,7 @@ public class FactoryScreen extends AbstractRecipeBookScreen<FactoryContainer> {
      * Red button: 198, 0, 20, 18
      * Red pressed button: 198, 19, 20, 18
      */
-    public static final Identifier GUI_MAP = Identifier.fromNamespaceAndPath("factory", "textures/gui/factory_map.png");
+    public static final ResourceLocation GUI_MAP = ResourceLocation.fromNamespaceAndPath("factory", "textures/gui/factory_map.png");
 
     private boolean enabled;
     private final FactoryContainer fContainer;
@@ -84,7 +84,7 @@ public class FactoryScreen extends AbstractRecipeBookScreen<FactoryContainer> {
 
     @Override
     protected void renderBg(GuiGraphics context, float partialTicks, int mouseX, int mouseY) {
-        context.blit(RenderPipelines.GUI_TEXTURED, GUI_MAP, leftPos, topPos, 0.0F, 0.0F, imageWidth, imageHeight, 256, 256);
+        context.blit(RenderType::guiTextured, GUI_MAP, leftPos, topPos, 0.0F, 0.0F, imageWidth, imageHeight, 256, 256);
         renderSlotsBackgrounds(context);
     }
 
@@ -92,8 +92,8 @@ public class FactoryScreen extends AbstractRecipeBookScreen<FactoryContainer> {
      * Called with the pose translated to the screen corner, so slot coordinates are used as is.
      */
     @Override
-    protected void renderSlots(GuiGraphics context, int mouseX, int mouseY) {
-        super.renderSlots(context, mouseX, mouseY);
+    protected void renderSlots(GuiGraphics context) {
+        super.renderSlots(context);
 
         // Ghost items: show the locked item, greyed out, in empty enabled input slots
         for (int slotIndex = FactoryEntity.resultSlotIndex + 1; slotIndex < FactoryEntity.outputSlotIndex; ++slotIndex) {
@@ -108,7 +108,7 @@ public class FactoryScreen extends AbstractRecipeBookScreen<FactoryContainer> {
                 context.renderFakeItem(new ItemStack(iSlot.lockedItem, 1), slot.x, slot.y);
                 int alpha = (int) (0.7 * 0xff);
                 int color = (alpha << 24) | 0x8b8b8b;
-                context.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, color);
+                context.fill(RenderType.guiGhostRecipeOverlay(), slot.x, slot.y, slot.x + 16, slot.y + 16, color);
             }
         }
     }
@@ -137,11 +137,11 @@ public class FactoryScreen extends AbstractRecipeBookScreen<FactoryContainer> {
 
         for (Slot slot : disabledSlots) {
             // slot off: 151, 16, 18x18
-            context.blit(RenderPipelines.GUI_TEXTURED, GUI_MAP, slot.x + leftPos - 1, slot.y + topPos - 1, 151.0F, 16.0F, 18, 18, 256, 256);
+            context.blit(RenderType::guiTextured, GUI_MAP, slot.x + leftPos - 1, slot.y + topPos - 1, 151.0F, 16.0F, 18, 18, 256, 256);
         }
         for (Slot slot : normalSlots) {
             // slot on: 151, 83, 18x18
-            context.blit(RenderPipelines.GUI_TEXTURED, GUI_MAP, slot.x + leftPos - 1, slot.y + topPos - 1, 151.0F, 83.0F, 18, 18, 256, 256);
+            context.blit(RenderType::guiTextured, GUI_MAP, slot.x + leftPos - 1, slot.y + topPos - 1, 151.0F, 83.0F, 18, 18, 256, 256);
         }
     }
 }

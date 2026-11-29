@@ -11,8 +11,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.NonNullList;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.ContainerHelper;
@@ -81,16 +81,16 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
     }
 
     @Override
-    protected void saveAdditional(ValueOutput output) {
-        super.saveAdditional(output);
-        ContainerHelper.saveAllItems(output, content);
+    protected void saveAdditional(CompoundTag compound, HolderLookup.Provider registryLookup) {
+        super.saveAdditional(compound, registryLookup);
+        ContainerHelper.saveAllItems(compound, content, registryLookup);
     }
 
     @Override
-    protected void loadAdditional(ValueInput input) {
-        super.loadAdditional(input);
+    protected void loadAdditional(CompoundTag compound, HolderLookup.Provider registryLookup) {
+        super.loadAdditional(compound, registryLookup);
         content = NonNullList.withSize(this.getContainerSize(), ItemStack.EMPTY);
-        ContainerHelper.loadAllItems(input, content);
+        ContainerHelper.loadAllItems(compound, content, registryLookup);
     }
 
     public boolean getState(BooleanProperty bp) {
@@ -415,13 +415,6 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
         for (int i = 0; i < 9; i++) {
             finder.accountStack(content.get(i));
         }
-    }
-
-    @Override
-    public void preRemoveSideEffects(BlockPos blockPos, BlockState blockState) {
-        // Don't drop the recipe result, it is only a preview
-        removeItemNoUpdate(resultSlotIndex);
-        super.preRemoveSideEffects(blockPos, blockState);
     }
 
     @Override

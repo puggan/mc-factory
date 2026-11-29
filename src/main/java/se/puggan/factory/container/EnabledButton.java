@@ -2,8 +2,7 @@ package se.puggan.factory.container;
 
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.input.InputWithModifiers;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.network.chat.Component;
 
 public class EnabledButton extends Button {
@@ -20,7 +19,7 @@ public class EnabledButton extends Button {
     }
 
     @Override
-    public void onPress(InputWithModifiers input) {
+    public void onPress() {
         if(enabled) {
             enabled = false;
             offFunction.run();
@@ -31,7 +30,7 @@ public class EnabledButton extends Button {
     }
 
     @Override
-    protected void renderContents(GuiGraphics context, int mouseX, int mouseY, float delta) {
+    protected void renderWidget(GuiGraphics context, int mouseX, int mouseY, float delta) {
         /*
          * Green button: 177, 0, 20, 18
          * Green pressed button: 177, 19, 20, 18
@@ -40,6 +39,6 @@ public class EnabledButton extends Button {
          */
         float textureX = enabled ? 177 : 198;
         float textureY = isHovered() ? 19 : 0;
-        context.blit(RenderPipelines.GUI_TEXTURED, FactoryScreen.GUI_MAP, getX(), getY(), textureX, textureY, width, height, 256, 256);
+        context.blit(RenderType::guiTextured, FactoryScreen.GUI_MAP, getX(), getY(), textureX, textureY, width, height, 256, 256);
     }
 }

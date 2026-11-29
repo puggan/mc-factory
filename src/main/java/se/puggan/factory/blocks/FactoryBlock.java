@@ -86,10 +86,17 @@ public class FactoryBlock extends BaseEntityBlock {
         return InteractionResult.SUCCESS;
     }
 
-    /** The contents are dropped by FactoryEntity.preRemoveSideEffects() */
     @Override
-    protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean movedByPiston) {
-        Containers.updateNeighboursAfterDestroy(state, level, pos);
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean isMoving) {
+        if (state.getBlock() != newState.getBlock()) {
+            if (level.getBlockEntity(pos) instanceof FactoryEntity entity) {
+                // Don't drop the recipe result, it is only a preview
+                entity.removeItemNoUpdate(FactoryEntity.resultSlotIndex);
+                Containers.dropContents(level, pos, entity);
+                level.updateNeighbourForOutputSignal(pos, this);
+            }
+            super.onRemove(state, level, pos, newState, isMoving);
+        }
     }
 
     @Override
