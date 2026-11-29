@@ -6,6 +6,9 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.inventory.DataSlot;
+import se.puggan.factory.container.slot.ChoiceSlot;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
@@ -36,6 +39,23 @@ public class FactoryContainer extends RecipeBookMenu<TransientCraftingContainer>
     private boolean loading;
     private final boolean clientSide;
     private BlockPos clientPos;
+    /** Menu button ids from CHOICE_BUTTON up pick one of the matching recipes. */
+    public static final int CHOICE_BUTTON = 100;
+    /** The possible results when several recipes match (synced to the client through ChoiceSlots). */
+    private final SimpleContainer choiceResults = new SimpleContainer(FactoryEntity.MAX_CHOICES);
+    private final DataSlot selectedChoice = new DataSlot() {
+        private int value = -1;
+
+        @Override
+        public int get() {
+            return clientSide ? value : fInventory.getSelectedChoice();
+        }
+
+        @Override
+        public void set(int newValue) {
+            value = newValue;
+        }
+    };
 
     public FactoryContainer(int windowId, Inventory playerInventory, Container inventory) {
         this(windowId, null, playerInventory, inventory);
@@ -116,6 +136,13 @@ public class FactoryContainer extends RecipeBookMenu<TransientCraftingContainer>
                 addSlot(new PlayerSlot(pInventory, 9 + 9 * y + x, 8 + 18 * x, 84 + 18 * y));
             }
         }
+
+        // Possible results when several recipes match: never drawn, only synced (after all real slots,
+        // so the shift-click ranges never reach them)
+        for (int i = 0; i < FactoryEntity.MAX_CHOICES; i++) {
+            addSlot(new ChoiceSlot(choiceResults, i));
+        }
+        addDataSlot(selectedChoice);
     }
 
     @Override
@@ -133,6 +160,14 @@ public class FactoryContainer extends RecipeBookMenu<TransientCraftingContainer>
             ItemStack itemstack = fInventory.getItem(index);
             finder.accountStack(itemstack);
         }
+    }
+
+    @Override
+    public void handlePlacement(boolean placeAll, Recipe<?> picked, ServerPlayer player) {
+        super.handlePlacement(placeAll, picked, player);
+        // Use the recipe picked in the recipe book, not just the first recipe the items match
+        fInventory.chooseRecipe(picked);
+        slotsChanged(fInventory);
     }
 
     @Override
@@ -246,9 +281,13 @@ public class FactoryContainer extends RecipeBookMenu<TransientCraftingContainer>
         //</editor-fold>
 
         //<editor-fold desc="Client Side">
+        // A click without a recipe: refuse to enable (this used to fall through and enable anyway).
+        // Only for clicks (send): when the screen copies the block state (send == false) the slot
+        // contents haven't arrived from the server yet, so the result slot is still empty.
         Slot rOut = slots.get(FactoryEntity.resultSlotIndex);
-        if (rOut.getItem().isEmpty()) {
-            deactivate(send);
+        if (send && rOut.getItem().isEmpty()) {
+            deactivate(true);
+            return false;
         }
 
         for (FactoryScreen screen : screens) {
@@ -331,6 +370,7 @@ public class FactoryContainer extends RecipeBookMenu<TransientCraftingContainer>
 
         ItemStack oldStack = slots.get(FactoryEntity.resultSlotIndex).getItem().copy();
         fInventory.calculateRecipe();
+        updateChoices();
         ItemStack newStack = slots.get(FactoryEntity.resultSlotIndex).getItem();
         if (!ItemStack.matches(oldStack, newStack)) {
             broadcastChanges();
@@ -358,6 +398,45 @@ public class FactoryContainer extends RecipeBookMenu<TransientCraftingContainer>
             deactivate(send);
         }
         lockInput();
+    }
+
+    /** Server side: show the possible results, but only when there is something to choose between. */
+    private void updateChoices() {
+        List<ItemStack> results = fInventory.getChoiceResults();
+        boolean several = results.size() > 1;
+        for (int i = 0; i < FactoryEntity.MAX_CHOICES; i++) {
+            choiceResults.setItem(i, several && i < results.size() ? results.get(i) : ItemStack.EMPTY);
+        }
+    }
+
+    /** A choose list click: use that recipe. Not while running, the pattern is locked then. */
+    @Override
+    public boolean clickMenuButton(Player player, int id) {
+        int index = id - CHOICE_BUTTON;
+        if (index < 0 || index >= FactoryEntity.MAX_CHOICES || enabled) {
+            return false;
+        }
+        fInventory.selectChoice(index);
+        updateChoices();
+        broadcastChanges();
+        return true;
+    }
+
+    /** How many results there are to choose between (0 when only one recipe matches). */
+    public int getChoiceCount() {
+        int count = 0;
+        while (count < FactoryEntity.MAX_CHOICES && !choiceResults.getItem(count).isEmpty()) {
+            count++;
+        }
+        return count;
+    }
+
+    public ItemStack getChoice(int index) {
+        return choiceResults.getItem(index);
+    }
+
+    public int getSelectedChoice() {
+        return selectedChoice.get();
     }
 
     public boolean isEnabled() {
