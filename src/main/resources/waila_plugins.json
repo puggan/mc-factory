@@ -1,0 +1,1 @@
+{"factory:status": {"initializer": "se.puggan.factory.compat.wthit.FactoryWthitCommon", "side": "*", "required": ["factory"]}}
