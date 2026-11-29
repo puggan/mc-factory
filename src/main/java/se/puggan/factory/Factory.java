@@ -7,13 +7,13 @@ import net.fabricmc.fabric.api.client.screenhandler.v1.ScreenRegistry;
 import net.fabricmc.fabric.api.network.ServerSidePacketRegistry;
 import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
 import net.fabricmc.fabric.api.screenhandler.v1.ScreenHandlerRegistry;
-import net.minecraft.block.entity.BlockEntityType;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemGroup;
-import net.minecraft.screen.ScreenHandlerType;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.registry.Registry;
+import net.minecraft.core.Registry;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import se.puggan.factory.blocks.FactoryBlock;
@@ -26,9 +26,9 @@ public class Factory implements ModInitializer, DedicatedServerModInitializer, C
     // Directly reference a log4j logger.
     public static final Logger LOGGER = LogManager.getLogger();
     public static String MOD_ID = "factory";
-    public static Identifier factory_id = new Identifier(MOD_ID, MOD_ID);
+    public static ResourceLocation factory_id = new ResourceLocation(MOD_ID, MOD_ID);
 
-    public static ScreenHandlerType<FactoryContainer> containerType;
+    public static MenuType<FactoryContainer> containerType;
     public static BlockEntityType<FactoryEntity> blockEntityType;
     public static FactoryBlock factoryBlock;
 
@@ -39,7 +39,7 @@ public class Factory implements ModInitializer, DedicatedServerModInitializer, C
         factoryBlock = new FactoryBlock();
         Registry.register(Registry.BLOCK, factory_id, factoryBlock);
 
-        Item.Settings itemSetting = new Item.Settings().group(ItemGroup.REDSTONE);
+        Item.Properties itemSetting = new Item.Properties().tab(CreativeModeTab.TAB_REDSTONE);
         Registry.register(Registry.ITEM, factory_id, new BlockItem(factoryBlock, itemSetting));
 
         blockEntityType = Registry.register(Registry.BLOCK_ENTITY_TYPE, factory_id, FabricBlockEntityTypeBuilder.create(FactoryEntity::new, factoryBlock).build(null));

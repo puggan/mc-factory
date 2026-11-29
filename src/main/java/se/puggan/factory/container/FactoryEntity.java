@@ -5,33 +5,33 @@ import java.util.Optional;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerFactory;
-import net.minecraft.block.BlockState;
-import net.minecraft.block.entity.LootableContainerBlockEntity;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.inventory.CraftingInventory;
-import net.minecraft.inventory.Inventories;
-import net.minecraft.inventory.SidedInventory;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.network.PacketByteBuf;
-import net.minecraft.recipe.CraftingRecipe;
-import net.minecraft.recipe.Recipe;
-import net.minecraft.recipe.RecipeInputProvider;
-import net.minecraft.recipe.RecipeMatcher;
-import net.minecraft.recipe.RecipeType;
-import net.minecraft.recipe.RecipeUnlocker;
-import net.minecraft.recipe.ShapedRecipe;
-import net.minecraft.recipe.ShapelessRecipe;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.state.property.BooleanProperty;
-import net.minecraft.text.TranslatableText;
-import net.minecraft.util.collection.DefaultedList;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Direction;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.NonNullList;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.chat.TranslatableComponent;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.ContainerHelper;
+import net.minecraft.world.WorldlyContainer;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.StackedContents;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.CraftingContainer;
+import net.minecraft.world.inventory.RecipeHolder;
+import net.minecraft.world.inventory.StackedContentsCompatible;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.CraftingRecipe;
+import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.crafting.ShapedRecipe;
+import net.minecraft.world.item.crafting.ShapelessRecipe;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import se.puggan.factory.Factory;
@@ -39,11 +39,11 @@ import se.puggan.factory.blocks.FactoryBlock;
 import se.puggan.factory.util.IntPair;
 
 // implements ISidedInventory
-public class FactoryEntity extends LootableContainerBlockEntity implements RecipeUnlocker, RecipeInputProvider, SidedInventory, ExtendedScreenHandlerFactory {
+public class FactoryEntity extends RandomizableContainerBlockEntity implements RecipeHolder, StackedContentsCompatible, WorldlyContainer, ExtendedScreenHandlerFactory {
     public static final int resultSlotIndex = 9;
     public static final int outputSlotIndex = 19;
     public final int SIZE = 20;
-    private DefaultedList<ItemStack> content = DefaultedList.ofSize(SIZE, ItemStack.EMPTY);
+    private NonNullList<ItemStack> content = NonNullList.withSize(SIZE, ItemStack.EMPTY);
     private CraftingRecipe recipe;
     private int timer;
     private boolean valid;
@@ -55,58 +55,58 @@ public class FactoryEntity extends LootableContainerBlockEntity implements Recip
 
     @NotNull
     @Override
-    protected DefaultedList<ItemStack> getInvStackList() {
+    protected NonNullList<ItemStack> getItems() {
         return content;
     }
 
     @Override
-    protected void setInvStackList(@NotNull DefaultedList<ItemStack> newContent) {
+    protected void setItems(@NotNull NonNullList<ItemStack> newContent) {
         content = newContent;
     }
 
     @Override
-    protected TranslatableText getContainerName() {
+    protected TranslatableComponent getDefaultName() {
         return FactoryBlock.menuTitle;
     }
 
     @Override
-    public ScreenHandler createScreenHandler(
+    public AbstractContainerMenu createMenu(
             int windowId,
-            @Nullable PlayerInventory playerInventory
+            @Nullable Inventory playerInventory
     ) {
         return new FactoryContainer(windowId, playerInventory, this);
     }
 
     @NotNull
     @Override
-    public NbtCompound writeNbt(NbtCompound compound) {
-        super.writeNbt(compound);
-        Inventories.writeNbt(compound, content);
+    public CompoundTag save(CompoundTag compound) {
+        super.save(compound);
+        ContainerHelper.saveAllItems(compound, content);
         return compound;
     }
 
     @Override
-    public void readNbt(NbtCompound compound) {
-        super.readNbt(compound);
-        content = DefaultedList.ofSize(this.size(), ItemStack.EMPTY);
-        Inventories.readNbt(compound, content);
+    public void load(CompoundTag compound) {
+        super.load(compound);
+        content = NonNullList.withSize(this.getContainerSize(), ItemStack.EMPTY);
+        ContainerHelper.loadAllItems(compound, content);
     }
 
     public boolean getState(BooleanProperty bp) {
-        if (world == null) {
+        if (level == null) {
             Factory.LOGGER.warn("Failed to load state " + bp.getName() + ", no world");
             return false;
         }
-        return world.getBlockState(pos).get(bp);
+        return level.getBlockState(worldPosition).getValue(bp);
     }
 
     public void setState(BooleanProperty bp, boolean value) {
-        if (world == null) {
+        if (level == null) {
             return;
         }
-        BlockState oldState = world.getBlockState(pos);
-        BlockState newState = oldState.with(bp, value);
-        world.setBlockState(pos, newState, 3);
+        BlockState oldState = level.getBlockState(worldPosition);
+        BlockState newState = oldState.setValue(bp, value);
+        level.setBlock(worldPosition, newState, 3);
     }
 
     public void stateOpen(boolean value) {
@@ -122,16 +122,16 @@ public class FactoryEntity extends LootableContainerBlockEntity implements Recip
     }
 
     @Override
-    public int size() {
+    public int getContainerSize() {
         return SIZE;
     }
 
-    public static void serverTick(World world, BlockPos pos, BlockState state, FactoryEntity blockEntity) {
+    public static void serverTick(Level world, BlockPos pos, BlockState state, FactoryEntity blockEntity) {
         blockEntity._serverTick();
     }
 
     public void _serverTick() {
-        if (world == null || world.isClient) {
+        if (level == null || level.isClientSide) {
             return;
         }
 
@@ -229,21 +229,21 @@ public class FactoryEntity extends LootableContainerBlockEntity implements Recip
         }
 
         ItemStack toStack = fromStack.split(moveCount);
-        setStack(toIndex, toStack);
+        setItem(toIndex, toStack);
     }
 
     private boolean validateCrafting() {
-        if (world == null || world.isClient) {
+        if (level == null || level.isClientSide) {
             accept = false;
             return false;
         }
 
-        BlockState blockState = world.getBlockState(pos);
-        if (!blockState.get(FactoryBlock.loadedProperty)) {
+        BlockState blockState = level.getBlockState(worldPosition);
+        if (!blockState.getValue(FactoryBlock.loadedProperty)) {
             accept = false;
             return false;
         }
-        if (!blockState.get(FactoryBlock.enabledProperty)) {
+        if (!blockState.getValue(FactoryBlock.enabledProperty)) {
             accept = false;
             return false;
         }
@@ -262,12 +262,12 @@ public class FactoryEntity extends LootableContainerBlockEntity implements Recip
             forceUpdate = true;
         }
 
-        CraftingInventory ci = new CraftingInventory(new DummyContainer(), 3, 3);
+        CraftingContainer ci = new CraftingContainer(new DummyContainer(), 3, 3);
         for (int i = 0; i < 9; i++) {
-            ci.setStack(i, content.get(i));
+            ci.setItem(i, content.get(i));
         }
 
-        if (!recipe.matches(ci, world)) {
+        if (!recipe.matches(ci, level)) {
             recipe = null;
             accept = false;
             return false;
@@ -275,7 +275,7 @@ public class FactoryEntity extends LootableContainerBlockEntity implements Recip
 
         accept = true;
         if (forceUpdate) {
-            setStack(resultSlotIndex, recipe.craft(ci));
+            setItem(resultSlotIndex, recipe.assemble(ci));
         }
 
         for (int i = 0; i < 9; i++) {
@@ -284,22 +284,22 @@ public class FactoryEntity extends LootableContainerBlockEntity implements Recip
             if (templateStack.isEmpty() != inputStack.isEmpty()) {
                 return false;
             }
-            ci.setStack(i, inputStack);
+            ci.setItem(i, inputStack);
         }
 
-        return recipe.matches(ci, world);
+        return recipe.matches(ci, level);
     }
 
     @Override
-    public void setLastRecipe(@Nullable Recipe<?> newRecipe) {
+    public void setRecipeUsed(@Nullable Recipe<?> newRecipe) {
         boolean loaded = newRecipe instanceof CraftingRecipe;
         recipe = loaded ? (CraftingRecipe) newRecipe : null;
-        if (world == null || world.isClient) {
+        if (level == null || level.isClientSide) {
             return;
         }
         stateLoaded(loaded);
         if (recipe == null) {
-            setStack(resultSlotIndex, ItemStack.EMPTY);
+            setItem(resultSlotIndex, ItemStack.EMPTY);
         } else {
             templateOutput();
         }
@@ -310,62 +310,62 @@ public class FactoryEntity extends LootableContainerBlockEntity implements Recip
      * not the recipe's fixed output.
      */
     public void templateOutput() {
-        CraftingInventory ci = new CraftingInventory(new DummyContainer(), 3, 3);
+        CraftingContainer ci = new CraftingContainer(new DummyContainer(), 3, 3);
         for (int i = 0; i < 9; i++) {
             ItemStack stack = content.get(i);
             Item item = stack.getItem();
             if (item == null || item == Items.AIR) {
-                ci.setStack(i, ItemStack.EMPTY);
+                ci.setItem(i, ItemStack.EMPTY);
             } else if (stack.getCount() < 1) {
-                ci.setStack(i, new ItemStack(item, 64));
+                ci.setItem(i, new ItemStack(item, 64));
             } else {
-                ci.setStack(i, stack);
+                ci.setItem(i, stack);
             }
         }
 
-        if (!recipe.matches(ci, world)) {
-            setLastRecipe(null);
+        if (!recipe.matches(ci, level)) {
+            setRecipeUsed(null);
             return;
         }
 
-        setStack(resultSlotIndex, recipe.craft(ci));
+        setItem(resultSlotIndex, recipe.assemble(ci));
     }
 
     /**
      * Craft one result from the input slots into the output slot.
      */
     public boolean craftingOutput() {
-        CraftingInventory ci = new CraftingInventory(new DummyContainer(), 3, 3);
+        CraftingContainer ci = new CraftingContainer(new DummyContainer(), 3, 3);
         for (int i = 0; i < 9; i++) {
-            ci.setStack(i, content.get(10 + i));
+            ci.setItem(i, content.get(10 + i));
         }
 
-        if (!recipe.matches(ci, world)) {
+        if (!recipe.matches(ci, level)) {
             return false;
         }
 
-        ItemStack crafted = recipe.craft(ci);
-        ItemStack outputStack = getStack(outputSlotIndex);
+        ItemStack crafted = recipe.assemble(ci);
+        ItemStack outputStack = getItem(outputSlotIndex);
         if (outputStack.isEmpty()) {
-            setStack(outputSlotIndex, crafted);
+            setItem(outputSlotIndex, crafted);
         } else {
             if (!outputStack.isStackable()) {
                 return false;
             }
-            if (!ItemStack.canCombine(outputStack, crafted)) {
+            if (!ItemStack.isSameItemSameTags(outputStack, crafted)) {
                 return false;
             }
-            if (outputStack.getMaxCount() < outputStack.getCount() + crafted.getCount()) {
+            if (outputStack.getMaxStackSize() < outputStack.getCount() + crafted.getCount()) {
                 return false;
             }
-            outputStack.increment(crafted.getCount());
+            outputStack.grow(crafted.getCount());
         }
 
         for (int i = 0; i < 9; i++) {
             ItemStack stack = content.get(10 + i);
             Item item = stack.getItem();
             if (item != null && item != Items.AIR) {
-                stack.decrement(1);
+                stack.shrink(1);
             }
         }
         return true;
@@ -373,62 +373,62 @@ public class FactoryEntity extends LootableContainerBlockEntity implements Recip
 
     @Nullable
     @Override
-    public CraftingRecipe getLastRecipe() {
+    public CraftingRecipe getRecipeUsed() {
         return recipe;
     }
 
     @Nullable
     public CraftingRecipe calculateRecipe() {
-        if (world == null) {
+        if (level == null) {
             return null;
         }
 
-        CraftingInventory ci = new CraftingInventory(new DummyContainer(), 3, 3);
+        CraftingContainer ci = new CraftingContainer(new DummyContainer(), 3, 3);
         for (int i = 0; i < 9; i++) {
-            ci.setStack(i, content.get(i));
+            ci.setItem(i, content.get(i));
         }
-        if (recipe != null && recipe.matches(ci, world)) {
-            if (!world.isClient) {
-                setLastRecipe(recipe);
+        if (recipe != null && recipe.matches(ci, level)) {
+            if (!level.isClientSide) {
+                setRecipeUsed(recipe);
             }
             return recipe;
         }
 
-        if (world.isClient) {
+        if (level.isClientSide) {
             return null;
         }
 
-        Optional<CraftingRecipe> optional = world.getRecipeManager().getFirstMatch(RecipeType.CRAFTING, ci, world);
+        Optional<CraftingRecipe> optional = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, ci, level);
         if (!optional.isPresent()) {
             if (recipe != null) {
-                setLastRecipe(null);
+                setRecipeUsed(null);
             }
             return null;
         }
 
         CraftingRecipe newRecipe = optional.get();
         if (newRecipe != recipe) {
-            setLastRecipe(newRecipe);
+            setRecipeUsed(newRecipe);
         }
 
         return newRecipe;
     }
 
     @Override
-    public void provideRecipeInputs(RecipeMatcher finder) {
+    public void fillStackedContents(StackedContents finder) {
         for (int i = 0; i < 9; i++) {
-            finder.addInput(content.get(i));
+            finder.accountStack(content.get(i));
         }
     }
 
     @Override
-    public void markDirty() {
-        super.markDirty();
+    public void setChanged() {
+        super.setChanged();
     }
 
     @NotNull
     @Override
-    public int[] getAvailableSlots(@NotNull Direction side) {
+    public int[] getSlotsForFace(@NotNull Direction side) {
         boolean bottom = side == Direction.DOWN;
         return getSortedInboxSlots(!bottom, bottom);
     }
@@ -479,23 +479,23 @@ public class FactoryEntity extends LootableContainerBlockEntity implements Recip
     }
 
     @Override
-    public boolean canInsert(int index, @NotNull ItemStack stack, @Nullable Direction direction) {
+    public boolean canPlaceItemThroughFace(int index, @NotNull ItemStack stack, @Nullable Direction direction) {
         return isItemValidForSlot(index, stack);
     }
 
     @Override
-    public boolean canExtract(int index, @NotNull ItemStack stack, @NotNull Direction direction) {
+    public boolean canTakeItemThroughFace(int index, @NotNull ItemStack stack, @NotNull Direction direction) {
         return index == outputSlotIndex;
     }
 
     @Override
-    public void writeScreenOpeningData(ServerPlayerEntity serverPlayerEntity, PacketByteBuf packetByteBuf) {
-        if (pos == null || pos.compareTo(BlockPos.ZERO) == 0) {
-            world = serverPlayerEntity.world;
+    public void writeScreenOpeningData(ServerPlayer serverPlayerEntity, FriendlyByteBuf packetByteBuf) {
+        if (worldPosition == null || worldPosition.compareTo(BlockPos.ZERO) == 0) {
+            level = serverPlayerEntity.level;
             //pos = FactoryBlock.lastBlockPosition;
             packetByteBuf.writeBlockPos(FactoryBlock.lastBlockPosition);
         } else {
-            packetByteBuf.writeBlockPos(pos);
+            packetByteBuf.writeBlockPos(worldPosition);
         }
     }
 }
