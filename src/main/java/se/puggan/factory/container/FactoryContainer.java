@@ -277,10 +277,12 @@ public class FactoryContainer extends AbstractCraftingMenu {
         //</editor-fold>
 
         //<editor-fold desc="Client Side">
-        // No recipe: refuse to enable (this used to fall through and enable anyway)
+        // A click without a recipe: refuse to enable (this used to fall through and enable anyway).
+        // Only for clicks (send): when the screen copies the block state (send == false) the slot
+        // contents haven't arrived from the server yet, so the result slot is still empty.
         Slot rOut = slots.get(FactoryEntity.resultSlotIndex);
-        if (rOut.getItem().isEmpty()) {
-            deactivate(send);
+        if (send && rOut.getItem().isEmpty()) {
+            deactivate(true);
             return false;
         }
 
