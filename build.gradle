@@ -44,6 +44,19 @@ dependencies {
     minecraft 'net.minecraftforge:forge:' + mc_version + '-' + forge_version
 }
 
+repositories {
+    // Only to compile the optional block info plugin against
+    maven {
+        url = 'https://api.modrinth.com/maven'
+        content { includeGroup 'maven.modrinth' }
+    }
+}
+
+dependencies {
+    // Optional: shows the factory status when the block info mod is installed (see compat/)
+    compileOnly fg.deobf("maven.modrinth:jade:${project.jade_version}")
+}
+
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
     // Minecraft 1.18.2 runs on Java 17
