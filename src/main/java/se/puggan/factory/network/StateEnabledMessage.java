@@ -71,7 +71,9 @@ public class StateEnabledMessage {
             Factory.LOGGER.error("StateEnabledMessage.handle() bad BS at " + pos.toString());
         }
 
-        world.setBlockAndUpdate(pos, bs.setValue(FactoryBlock.enabledProperty, enabled));
+        // A factory without a recipe can't be enabled (the client refuses too)
+        boolean value = enabled && fi.hasRecipe();
+        world.setBlockAndUpdate(pos, bs.setValue(FactoryBlock.enabledProperty, value));
 
         fc.updateEnabled(false);
     }
