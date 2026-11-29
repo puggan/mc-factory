@@ -1,9 +1,9 @@
 package se.puggan.factory.container.slot;
 
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.inventory.Inventory;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.item.ItemStack;
+import net.minecraft.world.Container;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
 
 /**
  * A lockable ItemSlot with max stack-size of 1
@@ -11,29 +11,29 @@ import net.minecraft.item.ItemStack;
 public class ReceiptSlot extends Slot {
     public boolean locked;
 
-    public ReceiptSlot(Inventory inventoryIn, int index, int xPosition, int yPosition, boolean locked) {
+    public ReceiptSlot(Container inventoryIn, int index, int xPosition, int yPosition, boolean locked) {
         super(inventoryIn, index, xPosition, yPosition);
         this.locked = locked;
     }
 
     @Override
-    public int getMaxItemCount() {
+    public int getMaxStackSize() {
         return 1;
     }
 
     @Override
-    public boolean canInsert(ItemStack stack) {
+    public boolean mayPlace(ItemStack stack) {
         return !locked;
     }
 
     @Override
-    public boolean canTakeItems(PlayerEntity playerIn) {
+    public boolean mayPickup(Player playerIn) {
         return !locked;
     }
 
     @Override
-    public boolean isEnabled() {
-        return !locked || hasStack();
+    public boolean isActive() {
+        return !locked || hasItem();
     }
 
 }
