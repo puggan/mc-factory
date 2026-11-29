@@ -21,7 +21,7 @@ import se.puggan.factory.container.FactoryEntity;
  */
 public record StateEnabledMessage(BlockPos pos, boolean enabled) implements CustomPacketPayload {
     public static final CustomPacketPayload.Type<StateEnabledMessage> TYPE =
-            new CustomPacketPayload.Type<>(new ResourceLocation(Factory.MOD_ID, "state_enabled"));
+            new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(Factory.MOD_ID, "state_enabled"));
     public static final StreamCodec<RegistryFriendlyByteBuf, StateEnabledMessage> STREAM_CODEC = StreamCodec.composite(
             BlockPos.STREAM_CODEC, StateEnabledMessage::pos,
             ByteBufCodecs.BOOL, StateEnabledMessage::enabled,

@@ -27,7 +27,7 @@ public class FactoryScreen extends AbstractContainerScreen<FactoryContainer> {
      * Red button: 198, 0, 20, 18
      * Red pressed button: 198, 19, 20, 18
      */
-    public static final ResourceLocation GUI_MAP = new ResourceLocation("factory:textures/gui/factory_map.png");
+    public static final ResourceLocation GUI_MAP = ResourceLocation.fromNamespaceAndPath("factory", "textures/gui/factory_map.png");
     private final RecipeBookComponent recipeBookGui = new RecipeBookComponent();
 
     private boolean enabled;
