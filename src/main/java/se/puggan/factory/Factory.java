@@ -30,7 +30,7 @@ public class Factory implements ModInitializer, DedicatedServerModInitializer, C
     // Directly reference a log4j logger.
     public static final Logger LOGGER = LogManager.getLogger();
     public static String MOD_ID = "factory";
-    public static ResourceLocation factory_id = new ResourceLocation(MOD_ID, MOD_ID);
+    public static ResourceLocation factory_id = ResourceLocation.fromNamespaceAndPath(MOD_ID, MOD_ID);
 
     public static MenuType<FactoryContainer> containerType;
     public static BlockEntityType<FactoryEntity> blockEntityType;

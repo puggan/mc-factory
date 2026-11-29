@@ -1,4 +1,7 @@
 # Changelog 
+## v1.4.1
+* Quilt support: the required Fabric Loader version is lowered to 0.18.4, so it also loads on Quilt Loader
+
 ## v1.4.0
 * Can now make tagged items, like rockets
 
