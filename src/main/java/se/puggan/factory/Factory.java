@@ -7,15 +7,15 @@ import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
 import net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerType;
-import net.minecraft.client.gui.screen.ingame.HandledScreens;
-import net.minecraft.block.entity.BlockEntityType;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemGroups;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.Registry;
-import net.minecraft.screen.ScreenHandlerType;
-import net.minecraft.util.Identifier;
+import net.minecraft.client.gui.screens.MenuScreens;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import se.puggan.factory.blocks.FactoryBlock;
@@ -28,9 +28,9 @@ public class Factory implements ModInitializer, DedicatedServerModInitializer, C
     // Directly reference a log4j logger.
     public static final Logger LOGGER = LogManager.getLogger();
     public static String MOD_ID = "factory";
-    public static Identifier factory_id = new Identifier(MOD_ID, MOD_ID);
+    public static ResourceLocation factory_id = new ResourceLocation(MOD_ID, MOD_ID);
 
-    public static ScreenHandlerType<FactoryContainer> containerType;
+    public static MenuType<FactoryContainer> containerType;
     public static BlockEntityType<FactoryEntity> blockEntityType;
     public static FactoryBlock factoryBlock;
 
@@ -39,22 +39,22 @@ public class Factory implements ModInitializer, DedicatedServerModInitializer, C
 
     public void onInitialize() {
         factoryBlock = new FactoryBlock();
-        Registry.register(Registries.BLOCK, factory_id, factoryBlock);
+        Registry.register(BuiltInRegistries.BLOCK, factory_id, factoryBlock);
 
-        BlockItem factoryItem = new BlockItem(factoryBlock, new Item.Settings());
-        Registry.register(Registries.ITEM, factory_id, factoryItem);
-        ItemGroupEvents.modifyEntriesEvent(ItemGroups.REDSTONE).register(content -> content.add(factoryItem));
+        BlockItem factoryItem = new BlockItem(factoryBlock, new Item.Properties());
+        Registry.register(BuiltInRegistries.ITEM, factory_id, factoryItem);
+        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.REDSTONE_BLOCKS).register(content -> content.accept(factoryItem));
 
-        blockEntityType = Registry.register(Registries.BLOCK_ENTITY_TYPE, factory_id, FabricBlockEntityTypeBuilder.create(FactoryEntity::new, factoryBlock).build(null));
+        blockEntityType = Registry.register(BuiltInRegistries.BLOCK_ENTITY_TYPE, factory_id, FabricBlockEntityTypeBuilder.create(FactoryEntity::new, factoryBlock).build(null));
 
-        containerType = Registry.register(Registries.SCREEN_HANDLER, factory_id, new ExtendedScreenHandlerType<>(FactoryContainer::new));
+        containerType = Registry.register(BuiltInRegistries.MENU, factory_id, new ExtendedScreenHandlerType<>(FactoryContainer::new));
 
         ServerPlayNetworking.registerGlobalReceiver(factory_id, StateEnabledMessage::receiveFromClient);
     }
 
     @Override
     public void onInitializeClient() {
-        HandledScreens.register(containerType, FactoryScreen::new);
+        MenuScreens.register(containerType, FactoryScreen::new);
     }
 
     @Override

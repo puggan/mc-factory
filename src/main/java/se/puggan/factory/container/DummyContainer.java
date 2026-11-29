@@ -1,27 +1,27 @@
 package se.puggan.factory.container;
 
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.inventory.Inventory;
-import net.minecraft.item.ItemStack;
-import net.minecraft.screen.ScreenHandler;
-import net.minecraft.screen.ScreenHandlerType;
+import net.minecraft.world.Container;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.item.ItemStack;
 
-public class DummyContainer extends ScreenHandler {
+public class DummyContainer extends AbstractContainerMenu {
     protected DummyContainer() {
-        super(ScreenHandlerType.CRAFTING, 0);
+        super(MenuType.CRAFTING, 0);
     }
 
     @Override
-    public boolean canUse(PlayerEntity playerIn) {
+    public boolean stillValid(Player playerIn) {
         return false;
     }
 
     @Override
-    public void onContentChanged(Inventory inventoryIn) {
+    public void slotsChanged(Container inventoryIn) {
     }
 
     @Override
-    public ItemStack quickMove(PlayerEntity player, int slot) {
+    public ItemStack quickMoveStack(Player player, int slot) {
         return ItemStack.EMPTY;
     }
 }

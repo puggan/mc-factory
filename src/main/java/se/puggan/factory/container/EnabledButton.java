@@ -1,10 +1,10 @@
 package se.puggan.factory.container;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraft.client.util.math.MatrixStack;
-import net.minecraft.client.gui.widget.TexturedButtonWidget;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.gui.components.ImageButton;
 
-public class EnabledButton extends TexturedButtonWidget {
+public class EnabledButton extends ImageButton {
     public boolean enabled;
     private final Runnable onFunction;
     private final Runnable offFunction;
@@ -35,7 +35,7 @@ public class EnabledButton extends TexturedButtonWidget {
     }
 
     @Override
-    public void renderButton(MatrixStack p_230431_1_, int p_renderButton_1_, int p_renderButton_2_, float p_renderButton_3_) {
+    public void renderWidget(PoseStack p_230431_1_, int p_renderButton_1_, int p_renderButton_2_, float p_renderButton_3_) {
         RenderSystem.setShaderTexture(0, FactoryScreen.GUI_MAP);
         /*
          * Green button: 177, 0, 20, 18
@@ -47,7 +47,7 @@ public class EnabledButton extends TexturedButtonWidget {
         float textureX = enabled ? 177 : 198;
         float textureY = isHovered() ? 19 : 0;
 
-        drawTexture(p_230431_1_, getX(), getY(), textureX, textureY, width, height, 256, 256);
+        blit(p_230431_1_, getX(), getY(), textureX, textureY, width, height, 256, 256);
         RenderSystem.enableDepthTest();
     }
 }
