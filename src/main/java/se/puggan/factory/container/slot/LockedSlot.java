@@ -1,9 +1,9 @@
 package se.puggan.factory.container.slot;
 
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.inventory.Inventory;
-import net.minecraft.item.ItemStack;
-import net.minecraft.screen.slot.Slot;
+import net.minecraft.world.Container;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
 
 /**
  * Slot is always locked, the item can not be changed by user
@@ -11,23 +11,23 @@ import net.minecraft.screen.slot.Slot;
 public class LockedSlot extends Slot {
     public boolean enabled;
 
-    public LockedSlot(Inventory inventory, int index, int xPosition, int yPosition, boolean enabled) {
+    public LockedSlot(Container inventory, int index, int xPosition, int yPosition, boolean enabled) {
         super(inventory, index, xPosition, yPosition);
         this.enabled = enabled;
     }
 
     @Override
-    public boolean isEnabled() {
+    public boolean isActive() {
         return enabled;
     }
 
     @Override
-    public boolean canInsert(ItemStack stack) {
+    public boolean mayPlace(ItemStack stack) {
         return false;
     }
 
     @Override
-    public boolean canTakeItems(PlayerEntity playerIn) {
+    public boolean mayPickup(Player playerIn) {
         return false;
     }
 }
