@@ -1,12 +1,16 @@
 package se.puggan.factory.network;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.event.network.CustomPayloadEvent;
-import net.minecraftforge.network.PacketDistributor;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
 import se.puggan.factory.Factory;
 import se.puggan.factory.blocks.FactoryBlock;
 import se.puggan.factory.container.FactoryContainer;
@@ -15,29 +19,22 @@ import se.puggan.factory.container.FactoryEntity;
 /**
  * Client to server: the player toggled the enabled button.
  */
-public class StateEnabledMessage {
-    private final BlockPos pos;
-    private final boolean enabled;
+public record StateEnabledMessage(BlockPos pos, boolean enabled) implements CustomPacketPayload {
+    public static final CustomPacketPayload.Type<StateEnabledMessage> TYPE =
+            new CustomPacketPayload.Type<>(new ResourceLocation(Factory.MOD_ID, "state_enabled"));
+    public static final StreamCodec<RegistryFriendlyByteBuf, StateEnabledMessage> STREAM_CODEC = StreamCodec.composite(
+            BlockPos.STREAM_CODEC, StateEnabledMessage::pos,
+            ByteBufCodecs.BOOL, StateEnabledMessage::enabled,
+            StateEnabledMessage::new
+    );
 
-    public StateEnabledMessage(BlockPos pos, boolean enabled) {
-        this.pos = pos == null ? BlockPos.ZERO : pos;
-        this.enabled = enabled;
+    @Override
+    public Type<? extends CustomPacketPayload> type() {
+        return TYPE;
     }
 
-    public StateEnabledMessage(FriendlyByteBuf pb) {
-        pos = pb.readBlockPos();
-        enabled = pb.readBoolean();
-    }
-
-    public void encode(FriendlyByteBuf pb) {
-        pb.writeBlockPos(pos);
-        pb.writeBoolean(enabled);
-    }
-
-    /** Registered with consumerMainThread, so this runs on the server thread */
-    public void handle(CustomPayloadEvent.Context context) {
-        apply(context.getSender());
-        context.setPacketHandled(true);
+    public void handle(IPayloadContext context) {
+        context.enqueueWork(() -> apply(context.player() instanceof ServerPlayer sp ? sp : null));
     }
 
     private void apply(ServerPlayer player) {
@@ -53,7 +50,7 @@ public class StateEnabledMessage {
         }
 
         FactoryEntity fi = fc.fInventory;
-        BlockPos target = pos.equals(BlockPos.ZERO) ? fi.getBlockPos() : pos;
+        BlockPos target = pos == null || pos.equals(BlockPos.ZERO) ? fi.getBlockPos() : pos;
 
         BlockState bs = world.getBlockState(target);
         if (!bs.hasProperty(FactoryBlock.enabledProperty)) {
@@ -67,6 +64,6 @@ public class StateEnabledMessage {
     }
 
     public static void sendToServer(BlockPos pos, boolean enabled) {
-        FactoryNetwork.CHANNEL.send(new StateEnabledMessage(pos, enabled), PacketDistributor.SERVER.noArg());
+        PacketDistributor.sendToServer(new StateEnabledMessage(pos == null ? BlockPos.ZERO : pos, enabled));
     }
 }

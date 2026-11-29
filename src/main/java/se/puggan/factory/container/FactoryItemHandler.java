@@ -2,7 +2,7 @@ package se.puggan.factory.container;
 
 import javax.annotation.Nonnull;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.items.IItemHandlerModifiable;
+import net.neoforged.neoforge.items.IItemHandlerModifiable;
 
 /**
  * Forge item handler (hoppers and other mods): exposes the input slots (sorted, emptiest first) and the output

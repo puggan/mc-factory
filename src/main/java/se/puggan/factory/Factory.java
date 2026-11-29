@@ -1,6 +1,6 @@
 package se.puggan.factory;
 
-import net.minecraft.client.gui.screens.MenuScreens;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.BlockItem;
@@ -8,15 +8,17 @@ import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
-import net.minecraftforge.common.extensions.IForgeMenuType;
-import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
-import net.minecraftforge.eventbus.api.IEventBus;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
-import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
-import net.minecraftforge.registries.RegistryObject;
-import net.minecraftforge.registries.DeferredRegister;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.loading.FMLEnvironment;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
+import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
+import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredRegister;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import se.puggan.factory.blocks.FactoryBlock;
@@ -25,45 +27,52 @@ import se.puggan.factory.container.FactoryEntity;
 import se.puggan.factory.container.FactoryScreen;
 import se.puggan.factory.network.FactoryNetwork;
 
-// The value here should match an entry in the META-INF/mods.toml file
+// The value here should match an entry in the META-INF/neoforge.mods.toml file
 @Mod("factory")
 public class Factory {
     public static final Logger LOGGER = LogManager.getLogger();
     public static String MOD_ID = "factory";
     public static ResourceLocation factory_id = new ResourceLocation(MOD_ID, MOD_ID);
 
-    public static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(ForgeRegistries.BLOCKS, MOD_ID);
-    public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, MOD_ID);
-    public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES = DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES, MOD_ID);
-    public static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(ForgeRegistries.MENU_TYPES, MOD_ID);
+    public static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(Registries.BLOCK, MOD_ID);
+    public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(Registries.ITEM, MOD_ID);
+    public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES = DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, MOD_ID);
+    public static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, MOD_ID);
 
-    public static final RegistryObject<FactoryBlock> BLOCK = BLOCKS.register("factory", FactoryBlock::new);
-    public static final RegistryObject<Item> ITEM = ITEMS.register("factory",
+    public static final DeferredHolder<Block, FactoryBlock> BLOCK = BLOCKS.register("factory", FactoryBlock::new);
+    public static final DeferredHolder<Item, BlockItem> ITEM = ITEMS.register("factory",
             () -> new BlockItem(BLOCK.get(), new Item.Properties()));
-    public static final RegistryObject<BlockEntityType<FactoryEntity>> BLOCK_ENTITY = BLOCK_ENTITIES.register("factory",
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<FactoryEntity>> BLOCK_ENTITY = BLOCK_ENTITIES.register("factory",
             () -> BlockEntityType.Builder.of(FactoryEntity::new, BLOCK.get()).build(null));
-    /** The client side menu is created from the block position sent by NetworkHooks.openGui() */
-    public static final RegistryObject<MenuType<FactoryContainer>> MENU = MENUS.register("factory",
-            () -> IForgeMenuType.create(FactoryContainer::new));
+    /** The client side menu is created from the block position sent by Player.openMenu(provider, pos) */
+    public static final DeferredHolder<MenuType<?>, MenuType<FactoryContainer>> MENU = MENUS.register("factory",
+            () -> IMenuTypeExtension.create(FactoryContainer::new));
 
-    public Factory() {
-        IEventBus modEventBus = FMLJavaModLoadingContext.get().getModEventBus();
+    public Factory(IEventBus modEventBus) {
         BLOCKS.register(modEventBus);
         ITEMS.register(modEventBus);
         BLOCK_ENTITIES.register(modEventBus);
         MENUS.register(modEventBus);
-        modEventBus.addListener(this::setupClient);
         modEventBus.addListener(Factory::addToCreativeTab);
-        FactoryNetwork.init();
+        modEventBus.addListener(Factory::registerCapabilities);
+        modEventBus.addListener(FactoryNetwork::register);
+        if (FMLEnvironment.dist == Dist.CLIENT) {
+            modEventBus.addListener(Factory::registerScreens);
+        }
     }
 
     private static void addToCreativeTab(BuildCreativeModeTabContentsEvent event) {
         if (event.getTabKey() == CreativeModeTabs.REDSTONE_BLOCKS) {
-            event.accept(ITEM);
+            event.accept(ITEM.get());
         }
     }
 
-    private void setupClient(final FMLClientSetupEvent event) {
-        event.enqueueWork(() -> MenuScreens.register(MENU.get(), FactoryScreen::new));
+    /** Hoppers and other mods use the factory's own item handler, from any side */
+    private static void registerCapabilities(RegisterCapabilitiesEvent event) {
+        event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, BLOCK_ENTITY.get(), (entity, side) -> entity.getItemHandler());
+    }
+
+    private static void registerScreens(RegisterMenuScreensEvent event) {
+        event.register(MENU.get(), FactoryScreen::new);
     }
 }

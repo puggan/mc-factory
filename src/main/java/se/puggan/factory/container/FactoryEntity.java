@@ -4,10 +4,6 @@ import java.util.Collection;
 import java.util.Optional;
 import java.util.TreeMap;
 import java.util.TreeSet;
-import net.minecraftforge.common.capabilities.Capability;
-import net.minecraftforge.common.capabilities.ForgeCapabilities;
-import net.minecraftforge.common.util.LazyOptional;
-import net.minecraftforge.items.IItemHandler;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
@@ -52,7 +48,6 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
     private boolean valid;
     private boolean accept;
     private final FactoryItemHandler itemHandler = new FactoryItemHandler(this);
-    private LazyOptional<IItemHandler> itemHandlerOptional = LazyOptional.of(() -> itemHandler);
 
     public FactoryEntity(BlockPos pos, BlockState state) {
         super(Factory.BLOCK_ENTITY.get(), pos, state);
@@ -496,19 +491,8 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
         return index == outputSlotIndex;
     }
 
-    /** Hoppers and other mods use this item handler instead of Forge's default container wrapper */
-    @Nonnull
-    @Override
-    public <T> LazyOptional<T> getCapability(@Nonnull Capability<T> capability, @Nullable Direction facing) {
-        if (!this.remove && capability == ForgeCapabilities.ITEM_HANDLER) {
-            return itemHandlerOptional.cast();
-        }
-        return super.getCapability(capability, facing);
-    }
-
-    @Override
-    public void invalidateCaps() {
-        super.invalidateCaps();
-        itemHandlerOptional.invalidate();
+    /** Registered as the item handler capability in Factory.registerCapabilities() */
+    public FactoryItemHandler getItemHandler() {
+        return itemHandler;
     }
 }
