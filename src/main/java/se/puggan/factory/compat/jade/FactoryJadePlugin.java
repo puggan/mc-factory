@@ -100,7 +100,7 @@ public class FactoryJadePlugin implements IWailaPlugin {
                 if (index >= 0 && index < items.size()) {
                     ItemStack stack = items.get(index);
                     line.add(JadeUI.smallItem(stack).alignSelfCenter());
-                    addText(line, stack.getHoverName().getString(), status);
+                    addText(line, " " + stack.getHoverName().getString(), status);
                 }
                 pos = matcher.end();
             }
