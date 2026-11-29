@@ -6,6 +6,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.NonNullList;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
@@ -15,10 +16,10 @@ import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.RecipeBookMenu;
 import net.minecraft.world.inventory.RecipeBookType;
 import net.minecraft.world.inventory.Slot;
-import net.minecraft.world.inventory.TransientCraftingContainer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.Level;
 import se.puggan.factory.Factory;
@@ -29,7 +30,7 @@ import se.puggan.factory.container.slot.PlayerSlot;
 import se.puggan.factory.container.slot.ReceiptSlot;
 import se.puggan.factory.network.StateEnabledMessage;
 
-public class FactoryContainer extends RecipeBookMenu<TransientCraftingContainer> {
+public class FactoryContainer extends RecipeBookMenu<CraftingInput, CraftingRecipe> {
     private List<FactoryScreen> screens;
     private boolean enabled;
     private final Inventory pInventory;
@@ -143,12 +144,12 @@ public class FactoryContainer extends RecipeBookMenu<TransientCraftingContainer>
     }
 
     @Override
-    public boolean recipeMatches(RecipeHolder<? extends Recipe<TransientCraftingContainer>> recipe) {
-        TransientCraftingContainer ci = new TransientCraftingContainer(new DummyContainer(), 3, 3);
+    public boolean recipeMatches(RecipeHolder<CraftingRecipe> recipe) {
+        NonNullList<ItemStack> ci = NonNullList.withSize(9, ItemStack.EMPTY);
         for (int i = 0; i < 9; i++) {
-            ci.setItem(i, fInventory.getItem(i));
+            ci.set(i, fInventory.getItem(i));
         }
-        return recipe.value().matches(ci, pInventory.player.level());
+        return recipe.value().matches(CraftingInput.of(3, 3, ci), pInventory.player.level());
     }
 
     @Override

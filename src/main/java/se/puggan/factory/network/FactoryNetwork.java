@@ -10,7 +10,7 @@ public class FactoryNetwork {
     public final static int VERSION = 3;
 
     public final static SimpleChannel CHANNEL = ChannelBuilder
-            .named(new ResourceLocation(Factory.MOD_ID, "factory"))
+            .named(ResourceLocation.fromNamespaceAndPath(Factory.MOD_ID, "factory"))
             .networkProtocolVersion(VERSION)
             .simpleChannel()
             .messageBuilder(StateEnabledMessage.class, NetworkDirection.PLAY_TO_SERVER)

@@ -30,7 +30,7 @@ import se.puggan.factory.network.FactoryNetwork;
 public class Factory {
     public static final Logger LOGGER = LogManager.getLogger();
     public static String MOD_ID = "factory";
-    public static ResourceLocation factory_id = new ResourceLocation(MOD_ID, MOD_ID);
+    public static ResourceLocation factory_id = ResourceLocation.fromNamespaceAndPath(MOD_ID, MOD_ID);
 
     public static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(ForgeRegistries.BLOCKS, MOD_ID);
     public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, MOD_ID);
@@ -46,8 +46,8 @@ public class Factory {
     public static final RegistryObject<MenuType<FactoryContainer>> MENU = MENUS.register("factory",
             () -> IForgeMenuType.create(FactoryContainer::new));
 
-    public Factory() {
-        IEventBus modEventBus = FMLJavaModLoadingContext.get().getModEventBus();
+    public Factory(FMLJavaModLoadingContext context) {
+        IEventBus modEventBus = context.getModEventBus();
         BLOCKS.register(modEventBus);
         ITEMS.register(modEventBus);
         BLOCK_ENTITIES.register(modEventBus);
