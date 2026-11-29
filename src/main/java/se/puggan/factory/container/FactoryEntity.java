@@ -1,6 +1,8 @@
 package se.puggan.factory.container;
 
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -9,6 +11,8 @@ import net.minecraftforge.common.util.LazyOptional;
 import net.minecraftforge.items.CapabilityItemHandler;
 import net.minecraftforge.items.IItemHandler;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.core.Direction;
 import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
@@ -51,6 +55,12 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
     private boolean accept;
     private final FactoryItemHandler itemHandler = new FactoryItemHandler(this);
     private LazyOptional<IItemHandler> itemHandlerOptional = LazyOptional.of(() -> itemHandler);
+    /** All recipes the pattern matches (server side), vanilla's first match first. */
+    private List<CraftingRecipe> choices = List.of();
+    /** The recipe the player chose (choose button or recipe book), used while the pattern matches it. */
+    @Nullable
+    private ResourceLocation chosenKey;
+    public static final int MAX_CHOICES = 8;
 
     public FactoryEntity(BlockPos pos, BlockState state) {
         super(Factory.BLOCK_ENTITY.get(), pos, state);
@@ -86,6 +96,9 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
     public CompoundTag save(CompoundTag compound) {
         super.save(compound);
         ContainerHelper.saveAllItems(compound, content);
+        if (chosenKey != null) {
+            compound.putString("ChosenRecipe", chosenKey.toString());
+        }
         return compound;
     }
 
@@ -95,6 +108,8 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
         content = NonNullList.withSize(this.getContainerSize(), ItemStack.EMPTY);
         ContainerHelper.loadAllItems(compound, content);
         itemHandler.dirty();
+        String chosen = compound.getString("ChosenRecipe");
+        chosenKey = chosen.isEmpty() ? null : ResourceLocation.tryParse(chosen);
     }
 
     public boolean getState(BooleanProperty bp) {
@@ -236,6 +251,45 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
 
         ItemStack toStack = fromStack.split(moveCount);
         setItem(toIndex, toStack);
+    }
+
+    /** A recipe is set: the pattern makes something (the result preview is shown). */
+    public boolean hasRecipe() {
+        return getBlockState().getValue(FactoryBlock.loadedProperty) && !content.get(resultSlotIndex).isEmpty();
+    }
+
+    /**
+     * For block info mods: no recipe, disabled, output full, input empty or producing (checked in that
+     * order, the same rules as validateCrafting() and craftingOutput()).
+     */
+    public FactoryStatus getStatus() {
+        if (!hasRecipe()) {
+            return FactoryStatus.of(FactoryStatus.State.NO_RECIPE);
+        }
+        if (!getBlockState().getValue(FactoryBlock.enabledProperty)) {
+            return FactoryStatus.of(FactoryStatus.State.DISABLED);
+        }
+        ItemStack result = content.get(resultSlotIndex);
+        ItemStack output = content.get(outputSlotIndex);
+        if (!output.isEmpty() && (!output.isStackable()
+                || !ItemStack.isSameItemSameTags(output, result)
+                || output.getCount() + result.getCount() > output.getMaxStackSize())) {
+            return new FactoryStatus(FactoryStatus.State.OUTPUT_FULL, one(output), one(result));
+        }
+        for (int i = 0; i < 9; i++) {
+            ItemStack template = content.get(i);
+            if (!template.isEmpty() && content.get(i + 10).isEmpty()) {
+                return new FactoryStatus(FactoryStatus.State.INPUT_EMPTY, one(template), one(result));
+            }
+        }
+        return new FactoryStatus(FactoryStatus.State.PRODUCING, one(result), one(result));
+    }
+
+    /** A copy of one item from the stack (for the status line). */
+    private static ItemStack one(ItemStack stack) {
+        ItemStack copy = stack.copy();
+        copy.setCount(1);
+        return copy;
     }
 
     private boolean validateCrafting() {
@@ -383,15 +437,19 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
         return recipe;
     }
 
+    /**
+     * Finds the recipe for the pattern: the current one while it still matches, otherwise the player's
+     * chosen recipe if it matches, otherwise vanilla's first match. All matches are kept in choices.
+     */
     @Nullable
     public CraftingRecipe calculateRecipe() {
         if (level == null) {
             return null;
         }
 
-        CraftingContainer ci = new CraftingContainer(new DummyContainer(), 3, 3);
-        for (int i = 0; i < 9; i++) {
-            ci.setItem(i, content.get(i));
+        CraftingContainer ci = craftingInput();
+        if (level instanceof ServerLevel serverLevel) {
+            choices = findChoices(serverLevel, ci);
         }
         if (recipe != null && recipe.matches(ci, level)) {
             if (!level.isClientSide) {
@@ -404,20 +462,78 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
             return null;
         }
 
-        Optional<CraftingRecipe> optional = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, ci, level);
-        if (!optional.isPresent()) {
+        if (choices.isEmpty()) {
             if (recipe != null) {
                 setRecipeUsed(null);
             }
             return null;
         }
 
-        CraftingRecipe newRecipe = optional.get();
+        CraftingRecipe newRecipe = choices.get(0);
+        for (CraftingRecipe choice : choices) {
+            if (choice.getId().equals(chosenKey)) {
+                newRecipe = choice;
+            }
+        }
         if (newRecipe != recipe) {
             setRecipeUsed(newRecipe);
         }
 
         return newRecipe;
+    }
+
+    /** The pattern (the 9 template slots) as a crafting input. */
+    private CraftingContainer craftingInput() {
+        CraftingContainer ci = new CraftingContainer(new DummyContainer(), 3, 3);
+        for (int i = 0; i < 9; i++) {
+            ci.setItem(i, content.get(i));
+        }
+        return ci;
+    }
+
+    /** Every crafting recipe the input matches; vanilla's choice first, then the rest in recipe order. */
+    private static List<CraftingRecipe> findChoices(ServerLevel serverLevel, CraftingContainer ci) {
+        if (ci.isEmpty()) {
+            return List.of();
+        }
+        List<CraftingRecipe> found = new ArrayList<>();
+        serverLevel.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, ci, serverLevel).ifPresent(found::add);
+        for (CraftingRecipe holder : serverLevel.getRecipeManager().getAllRecipesFor(RecipeType.CRAFTING)) {
+            if (!found.contains(holder) && holder.matches(ci, serverLevel)) {
+                found.add(holder);
+            }
+        }
+        return found;
+    }
+
+    /** What each matching recipe makes from the pattern, for the choose button. */
+    public List<ItemStack> getChoiceResults() {
+        CraftingContainer ci = craftingInput();
+        List<ItemStack> results = new ArrayList<>(choices.size());
+        for (CraftingRecipe choice : choices) {
+            results.add(choice.assemble(ci));
+        }
+        return results;
+    }
+
+    public int getSelectedChoice() {
+        return recipe == null ? -1 : choices.indexOf(recipe);
+    }
+
+    /** The player picked one of the matching recipes with the choose button. */
+    public void selectChoice(int index) {
+        if (index >= 0 && index < choices.size()) {
+            chooseRecipe(choices.get(index));
+        }
+    }
+
+    /** Use and remember this recipe (choose button or recipe book), as long as the pattern matches it. */
+    public void chooseRecipe(Recipe<?> picked) {
+        if (picked instanceof CraftingRecipe) {
+            chosenKey = picked.getId();
+            setRecipeUsed(picked);
+            setChanged();
+        }
     }
 
     @Override
