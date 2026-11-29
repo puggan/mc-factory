@@ -57,7 +57,9 @@ public record StateEnabledMessage(BlockPos pos, boolean enabled) implements Cust
             return;
         }
 
-        world.setBlockAndUpdate(target, bs.setValue(FactoryBlock.enabledProperty, enabled));
+        // A factory without a recipe can't be enabled (the client refuses too)
+        boolean value = enabled && fi.hasRecipe();
+        world.setBlockAndUpdate(target, bs.setValue(FactoryBlock.enabledProperty, value));
 
         fc.updateEnabled(false);
     }

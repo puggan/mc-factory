@@ -1,4 +1,11 @@
 # Changelog 
+## v1.4.2
+* Jade support: looking at a factory shows what it is doing: No recipe, Disabled, Output full, Missing (with the missing ingredient and the result) or Producing (with the result)
+* Bugfix, the factory could be enabled without a recipe
+* Recipe conflicts: when the pattern matches several recipes, a button above the result lets you choose which one to make. The choice is saved with the factory.
+* The recipe picked in the recipe book is now the one used, not just the first recipe the items match
+* The mod is shown as "Workbench Factory" in mod lists
+
 ## v1.4.1
 * Quilt support: the required Fabric Loader version is lowered to 0.18.4, so it also loads on Quilt Loader
 
