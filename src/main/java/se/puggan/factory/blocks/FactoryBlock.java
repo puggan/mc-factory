@@ -8,6 +8,7 @@ import net.minecraft.world.Container;
 import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
@@ -27,7 +28,7 @@ import se.puggan.factory.Factory;
 import se.puggan.factory.container.FactoryEntity;
 
 public class FactoryBlock extends BaseEntityBlock {
-    public static final MapCodec<FactoryBlock> CODEC = simpleCodec(settings -> new FactoryBlock());
+    public static final MapCodec<FactoryBlock> CODEC = simpleCodec(FactoryBlock::new);
     public static final Component menuTitle = Component.translatable("container.factory");
     public static final BooleanProperty loadedProperty = BooleanProperty.create("loaded");
     public static final BooleanProperty enabledProperty = BlockStateProperties.ENABLED;
@@ -36,8 +37,9 @@ public class FactoryBlock extends BaseEntityBlock {
     public static Level lastWorld;
     public static BlockPos lastBlockPosition;
 
-    public FactoryBlock() {
-        super(BlockBehaviour.Properties.ofFullCopy(Blocks.CRAFTING_TABLE));
+    /** Properties must have the block id set (BlockBehaviour.Properties.setId) */
+    public FactoryBlock(BlockBehaviour.Properties properties) {
+        super(properties);
         BlockState bs = defaultBlockState();
         bs = bs.setValue(loadedProperty, false);
         bs = bs.setValue(enabledProperty, false);
@@ -58,7 +60,7 @@ public class FactoryBlock extends BaseEntityBlock {
             return defaultType;
         }
 
-        if (world.isClientSide) {
+        if (world.isClientSide()) {
             lastWorld = world;
             lastBlockPosition = pos;
             return InteractionResult.SUCCESS;
@@ -86,22 +88,10 @@ public class FactoryBlock extends BaseEntityBlock {
         return InteractionResult.SUCCESS;
     }
 
+    /** The contents are dropped by FactoryEntity.preRemoveSideEffects() */
     @Override
-    @Deprecated
-    public void onRemove(BlockState state, Level worldIn, BlockPos pos, BlockState newState, boolean isMoving) {
-        if (state.getBlock() != newState.getBlock()) {
-            BlockEntity tileentity = worldIn.getBlockEntity(pos);
-            if (tileentity instanceof Container) {
-                if (tileentity instanceof FactoryEntity) {
-                    // don't drop crafting exemple
-                    ((FactoryEntity) tileentity).removeItemNoUpdate(9);
-                }
-                Containers.dropContents(worldIn, pos, (Container) tileentity);
-                worldIn.updateNeighbourForOutputSignal(pos, this);
-            }
-
-            super.onRemove(state, worldIn, pos, newState, isMoving);
-        }
+    protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean movedByPiston) {
+        Containers.updateNeighboursAfterDestroy(state, level, pos);
     }
 
     @Override
@@ -127,6 +117,6 @@ public class FactoryBlock extends BaseEntityBlock {
 
     @Nullable
     public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level world, BlockState state, BlockEntityType<T> type) {
-        return createTickerHelper(type, Factory.BLOCK_ENTITY.get(), world.isClientSide ? null : FactoryEntity::serverTick);
+        return createTickerHelper(type, Factory.BLOCK_ENTITY.get(), world.isClientSide() ? null : FactoryEntity::serverTick);
     }
 }

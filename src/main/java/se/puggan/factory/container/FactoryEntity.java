@@ -1,27 +1,30 @@
 package se.puggan.factory.container;
 
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.WorldlyContainer;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.entity.player.StackedContents;
+import net.minecraft.world.entity.player.StackedItemContents;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.RecipeCraftingHolder;
 import net.minecraft.world.inventory.StackedContentsCompatible;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeType;
@@ -47,7 +50,6 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
     private int timer;
     private boolean valid;
     private boolean accept;
-    private final FactoryItemHandler itemHandler = new FactoryItemHandler(this);
 
     public FactoryEntity(BlockPos pos, BlockState state) {
         super(Factory.BLOCK_ENTITY.get(), pos, state);
@@ -62,7 +64,6 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
     @Override
     protected void setItems(@Nonnull NonNullList<ItemStack> newContent) {
         content = newContent;
-        itemHandler.dirty();
     }
 
     @Override
@@ -79,17 +80,16 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
     }
 
     @Override
-    protected void saveAdditional(CompoundTag compound, HolderLookup.Provider registryLookup) {
-        super.saveAdditional(compound, registryLookup);
-        ContainerHelper.saveAllItems(compound, content, registryLookup);
+    protected void saveAdditional(ValueOutput output) {
+        super.saveAdditional(output);
+        ContainerHelper.saveAllItems(output, content);
     }
 
     @Override
-    protected void loadAdditional(CompoundTag compound, HolderLookup.Provider registryLookup) {
-        super.loadAdditional(compound, registryLookup);
+    protected void loadAdditional(ValueInput input) {
+        super.loadAdditional(input);
         content = NonNullList.withSize(this.getContainerSize(), ItemStack.EMPTY);
-        ContainerHelper.loadAllItems(compound, content, registryLookup);
-        itemHandler.dirty();
+        ContainerHelper.loadAllItems(input, content);
     }
 
     public boolean getState(BooleanProperty bp) {
@@ -115,7 +115,6 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
 
     public void stateEnabled(boolean value) {
         setState(FactoryBlock.enabledProperty, value);
-        itemHandler.dirty();
     }
 
     public void stateLoaded(boolean value) {
@@ -132,7 +131,7 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
     }
 
     public void _serverTick() {
-        if (level == null || level.isClientSide) {
+        if (level == null || level.isClientSide()) {
             return;
         }
 
@@ -234,7 +233,7 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
     }
 
     private boolean validateCrafting() {
-        if (level == null || level.isClientSide) {
+        if (level == null || level.isClientSide()) {
             accept = false;
             return false;
         }
@@ -263,12 +262,8 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
             forceUpdate = true;
         }
 
-        NonNullList<ItemStack> ci = NonNullList.withSize(9, ItemStack.EMPTY);
-        for (int i = 0; i < 9; i++) {
-            ci.set(i, content.get(i));
-        }
-
-        if (!recipe.value().matches(CraftingInput.of(3, 3, ci), level)) {
+        CraftingInput ci = craftingInput(0);
+        if (!recipe.value().matches(ci, level)) {
             recipe = null;
             accept = false;
             return false;
@@ -276,7 +271,7 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
 
         accept = true;
         if (forceUpdate) {
-            setItem(resultSlotIndex, recipe.value().assemble(CraftingInput.of(3, 3, ci), level.registryAccess()));
+            setItem(resultSlotIndex, recipe.value().assemble(ci, level.registryAccess()));
         }
 
         for (int i = 0; i < 9; i++) {
@@ -285,10 +280,9 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
             if (templateStack.isEmpty() != inputStack.isEmpty()) {
                 return false;
             }
-            ci.set(i, inputStack);
         }
 
-        return recipe.value().matches(CraftingInput.of(3, 3, ci), level);
+        return recipe.value().matches(craftingInput(10), level);
     }
 
     @Override
@@ -296,7 +290,7 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
     public void setRecipeUsed(@Nullable RecipeHolder<?> newRecipe) {
         boolean loaded = newRecipe != null && newRecipe.value() instanceof CraftingRecipe;
         recipe = loaded ? (RecipeHolder<CraftingRecipe>) newRecipe : null;
-        if (level == null || level.isClientSide) {
+        if (level == null || level.isClientSide()) {
             return;
         }
         stateLoaded(loaded);
@@ -312,41 +306,38 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
      * not the recipe's fixed output.
      */
     public void templateOutput() {
-        NonNullList<ItemStack> ci = NonNullList.withSize(9, ItemStack.EMPTY);
+        List<ItemStack> stacks = new ArrayList<>(9);
         for (int i = 0; i < 9; i++) {
             ItemStack stack = content.get(i);
             Item item = stack.getItem();
             if (item == null || item == Items.AIR) {
-                ci.set(i, ItemStack.EMPTY);
+                stacks.add(ItemStack.EMPTY);
             } else if (stack.getCount() < 1) {
-                ci.set(i, new ItemStack(item, 64));
+                stacks.add(new ItemStack(item, 64));
             } else {
-                ci.set(i, stack);
+                stacks.add(stack);
             }
         }
+        CraftingInput ci = CraftingInput.of(3, 3, stacks);
 
-        if (!recipe.value().matches(CraftingInput.of(3, 3, ci), level)) {
+        if (!recipe.value().matches(ci, level)) {
             setRecipeUsed(null);
             return;
         }
 
-        setItem(resultSlotIndex, recipe.value().assemble(CraftingInput.of(3, 3, ci), level.registryAccess()));
+        setItem(resultSlotIndex, recipe.value().assemble(ci, level.registryAccess()));
     }
 
     /**
      * Craft one result from the input slots into the output slot.
      */
     public boolean craftingOutput() {
-        NonNullList<ItemStack> ci = NonNullList.withSize(9, ItemStack.EMPTY);
-        for (int i = 0; i < 9; i++) {
-            ci.set(i, content.get(10 + i));
-        }
-
-        if (!recipe.value().matches(CraftingInput.of(3, 3, ci), level)) {
+        CraftingInput ci = craftingInput(10);
+        if (!recipe.value().matches(ci, level)) {
             return false;
         }
 
-        ItemStack crafted = recipe.value().assemble(CraftingInput.of(3, 3, ci), level.registryAccess());
+        ItemStack crafted = recipe.value().assemble(ci, level.registryAccess());
         ItemStack outputStack = getItem(outputSlotIndex);
         if (outputStack.isEmpty()) {
             setItem(outputSlotIndex, crafted);
@@ -373,6 +364,11 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
         return true;
     }
 
+    /** The 3x3 grid starting at the given slot index (0 = template, 10 = input) */
+    private CraftingInput craftingInput(int offset) {
+        return CraftingInput.of(3, 3, new ArrayList<>(content.subList(offset, offset + 9)));
+    }
+
     @Nullable
     @Override
     public RecipeHolder<CraftingRecipe> getRecipeUsed() {
@@ -385,22 +381,19 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
             return null;
         }
 
-        NonNullList<ItemStack> ci = NonNullList.withSize(9, ItemStack.EMPTY);
-        for (int i = 0; i < 9; i++) {
-            ci.set(i, content.get(i));
-        }
-        if (recipe != null && recipe.value().matches(CraftingInput.of(3, 3, ci), level)) {
-            if (!level.isClientSide) {
+        CraftingInput ci = craftingInput(0);
+        if (recipe != null && recipe.value().matches(ci, level)) {
+            if (!level.isClientSide()) {
                 setRecipeUsed(recipe);
             }
             return recipe;
         }
 
-        if (level.isClientSide) {
+        if (!(level instanceof ServerLevel serverLevel)) {
             return null;
         }
 
-        Optional<RecipeHolder<CraftingRecipe>> optional = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, CraftingInput.of(3, 3, ci), level);
+        Optional<RecipeHolder<CraftingRecipe>> optional = serverLevel.recipeAccess().getRecipeFor(RecipeType.CRAFTING, ci, level);
         if (!optional.isPresent()) {
             if (recipe != null) {
                 setRecipeUsed(null);
@@ -417,16 +410,22 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
     }
 
     @Override
-    public void fillStackedContents(StackedContents finder) {
+    public void fillStackedContents(StackedItemContents finder) {
         for (int i = 0; i < 9; i++) {
             finder.accountStack(content.get(i));
         }
     }
 
     @Override
+    public void preRemoveSideEffects(BlockPos blockPos, BlockState blockState) {
+        // Don't drop the recipe result, it is only a preview
+        removeItemNoUpdate(resultSlotIndex);
+        super.preRemoveSideEffects(blockPos, blockState);
+    }
+
+    @Override
     public void setChanged() {
         super.setChanged();
-        itemHandler.dirty();
     }
 
     @Nonnull
@@ -489,10 +488,5 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
     @Override
     public boolean canTakeItemThroughFace(int index, @Nonnull ItemStack stack, @Nonnull Direction direction) {
         return index == outputSlotIndex;
-    }
-
-    /** Registered as the item handler capability in Factory.registerCapabilities() */
-    public FactoryItemHandler getItemHandler() {
-        return itemHandler;
     }
 }

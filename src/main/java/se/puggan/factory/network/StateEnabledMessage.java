@@ -5,11 +5,11 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 import se.puggan.factory.Factory;
 import se.puggan.factory.blocks.FactoryBlock;
@@ -21,7 +21,7 @@ import se.puggan.factory.container.FactoryEntity;
  */
 public record StateEnabledMessage(BlockPos pos, boolean enabled) implements CustomPacketPayload {
     public static final CustomPacketPayload.Type<StateEnabledMessage> TYPE =
-            new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(Factory.MOD_ID, "state_enabled"));
+            new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath(Factory.MOD_ID, "state_enabled"));
     public static final StreamCodec<RegistryFriendlyByteBuf, StateEnabledMessage> STREAM_CODEC = StreamCodec.composite(
             BlockPos.STREAM_CODEC, StateEnabledMessage::pos,
             ByteBufCodecs.BOOL, StateEnabledMessage::enabled,
@@ -64,6 +64,6 @@ public record StateEnabledMessage(BlockPos pos, boolean enabled) implements Cust
     }
 
     public static void sendToServer(BlockPos pos, boolean enabled) {
-        PacketDistributor.sendToServer(new StateEnabledMessage(pos == null ? BlockPos.ZERO : pos, enabled));
+        ClientPacketDistributor.sendToServer(new StateEnabledMessage(pos == null ? BlockPos.ZERO : pos, enabled));
     }
 }

@@ -3,20 +3,19 @@ package se.puggan.factory.container;
 import java.util.List;
 import java.util.Stack;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.ImageButton;
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.client.gui.screens.recipebook.RecipeBookComponent;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.gui.navigation.ScreenPosition;
+import net.minecraft.client.gui.screens.inventory.AbstractRecipeBookScreen;
+import net.minecraft.client.gui.screens.recipebook.CraftingRecipeBookComponent;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import se.puggan.factory.container.slot.ItemSlot;
 import se.puggan.factory.container.slot.ReceiptSlot;
 
-public class FactoryScreen extends AbstractContainerScreen<FactoryContainer> {
+public class FactoryScreen extends AbstractRecipeBookScreen<FactoryContainer> {
     /**
      * name: x, y, w, h.
      * background: 0, 0, 176, 166
@@ -27,35 +26,21 @@ public class FactoryScreen extends AbstractContainerScreen<FactoryContainer> {
      * Red button: 198, 0, 20, 18
      * Red pressed button: 198, 19, 20, 18
      */
-    public static final ResourceLocation GUI_MAP = ResourceLocation.fromNamespaceAndPath("factory", "textures/gui/factory_map.png");
-    private final RecipeBookComponent recipeBookGui = new RecipeBookComponent();
+    public static final Identifier GUI_MAP = Identifier.fromNamespaceAndPath("factory", "textures/gui/factory_map.png");
 
     private boolean enabled;
     private final FactoryContainer fContainer;
     private EnabledButton enabledButton;
-    private ImageButton recipeButton;
     private final int rButtonX = 150;
     private final int rButtonY = 33;
     private final int eButtonX = 60;
     private final int eButtonY = 33;
 
     public FactoryScreen(FactoryContainer container, Inventory inv, Component name) {
-        super(container, inv, name);
+        super(container, new CraftingRecipeBookComponent(container), inv, name);
         fContainer = container;
         fContainer.addScreen(this);
         enabled = fContainer.isEnabled();
-    }
-
-    public void recipeToggle(Button button) {
-        recipeBookGui.initVisuals();
-        recipeBookGui.toggleVisibility();
-        leftPos = recipeBookGui.updateScreenPosition(width, imageWidth);
-        rePositionButtons();
-    }
-
-    public void rePositionButtons() {
-        recipeButton.setPosition(leftPos + rButtonX, topPos + rButtonY);
-        enabledButton.setPosition(leftPos + eButtonX, topPos + eButtonY);
     }
 
     public void enable() {
@@ -72,79 +57,60 @@ public class FactoryScreen extends AbstractContainerScreen<FactoryContainer> {
     protected void init() {
         super.init();
         enabledButton = new EnabledButton(
-                eButtonX,
-                eButtonY,
+                leftPos + eButtonX,
+                topPos + eButtonY,
                 enabled,
                 fContainer::activate,
                 fContainer::deactivate
         );
-
         addRenderableWidget(enabledButton);
-
-        if (minecraft == null) {
-            throw new RuntimeException("Minecraft is null");
-        }
-
-        recipeBookGui.init(width, height, minecraft, false, fContainer);
-        addRenderableWidget(recipeBookGui);
-        setFocused(recipeBookGui);
-        recipeButton = new ImageButton(
-                rButtonX,
-                rButtonY,
-                20,
-                18,
-                RecipeBookComponent.RECIPE_BUTTON_SPRITES,
-                this::recipeToggle
-        );
-
-        addRenderableWidget(recipeButton);
-        leftPos = recipeBookGui.updateScreenPosition(width, imageWidth);
-        rePositionButtons();
     }
 
     @Override
-    protected void containerTick() {
-        super.containerTick();
-        this.recipeBookGui.tick();
+    protected ScreenPosition getRecipeBookButtonPosition() {
+        return new ScreenPosition(leftPos + rButtonX, topPos + rButtonY);
     }
 
     @Override
-    public void render(GuiGraphics context, int mouseX, int mouseY, float partialTicks) {
-        super.render(context, mouseX, mouseY, partialTicks);
-        recipeBookGui.render(context, mouseX, mouseY, partialTicks);
+    protected void onRecipeBookButtonClick() {
+        // The screen moves when the recipe book opens or closes
+        enabledButton.setPosition(leftPos + eButtonX, topPos + eButtonY);
+    }
+
+    @Override
+    protected boolean isBiggerResultSlot() {
+        return false;
+    }
+
+    @Override
+    protected void renderBg(GuiGraphics context, float partialTicks, int mouseX, int mouseY) {
+        context.blit(RenderPipelines.GUI_TEXTURED, GUI_MAP, leftPos, topPos, 0.0F, 0.0F, imageWidth, imageHeight, 256, 256);
         renderSlotsBackgrounds(context);
+    }
+
+    /**
+     * Called with the pose translated to the screen corner, so slot coordinates are used as is.
+     */
+    @Override
+    protected void renderSlots(GuiGraphics context, int mouseX, int mouseY) {
+        super.renderSlots(context, mouseX, mouseY);
 
         // Ghost items: show the locked item, greyed out, in empty enabled input slots
-        context.pose().pushPose();
-        context.pose().translate(this.leftPos, this.topPos, 0.0F);
         for (int slotIndex = FactoryEntity.resultSlotIndex + 1; slotIndex < FactoryEntity.outputSlotIndex; ++slotIndex) {
             Slot slot = menu.slots.get(slotIndex);
             if (slot.hasItem()) {
                 continue;
             }
             if (slot instanceof ItemSlot iSlot) {
-                if (!iSlot.enabled) {
+                if (!iSlot.enabled || iSlot.lockedItem == null) {
                     continue;
                 }
-                ItemStack fakeStack = new ItemStack(iSlot.lockedItem, 1);
-                context.renderFakeItem(fakeStack, slot.x, slot.y);
+                context.renderFakeItem(new ItemStack(iSlot.lockedItem, 1), slot.x, slot.y);
                 int alpha = (int) (0.7 * 0xff);
                 int color = (alpha << 24) | 0x8b8b8b;
-                context.fill(RenderType.guiGhostRecipeOverlay(), slot.x, slot.y, slot.x + 16, slot.y + 16, color);
+                context.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, color);
             }
         }
-        context.pose().popPose();
-
-        recipeBookGui.renderGhostRecipe(context, leftPos, topPos, true, partialTicks);
-        renderTooltip(context, mouseX, mouseY);
-        recipeBookGui.renderTooltip(context, leftPos, topPos, mouseX, mouseY);
-
-        setFocused(recipeBookGui);
-    }
-
-    @Override
-    protected void renderBg(GuiGraphics context, float partialTicks, int mouseX, int mouseY) {
-        context.blit(GUI_MAP, leftPos, topPos, 0, 0, this.imageWidth, this.imageHeight);
     }
 
     private void renderSlotsBackgrounds(GuiGraphics context) {
@@ -171,11 +137,11 @@ public class FactoryScreen extends AbstractContainerScreen<FactoryContainer> {
 
         for (Slot slot : disabledSlots) {
             // slot off: 151, 16, 18x18
-            context.blit(GUI_MAP, slot.x + leftPos - 1, slot.y + topPos - 1, 151, 16, 18, 18);
+            context.blit(RenderPipelines.GUI_TEXTURED, GUI_MAP, slot.x + leftPos - 1, slot.y + topPos - 1, 151.0F, 16.0F, 18, 18, 256, 256);
         }
         for (Slot slot : normalSlots) {
             // slot on: 151, 83, 18x18
-            context.blit(GUI_MAP, slot.x + leftPos - 1, slot.y + topPos - 1, 151, 83, 18, 18);
+            context.blit(RenderPipelines.GUI_TEXTURED, GUI_MAP, slot.x + leftPos - 1, slot.y + topPos - 1, 151.0F, 83.0F, 18, 18, 256, 256);
         }
     }
 }
