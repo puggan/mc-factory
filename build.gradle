@@ -40,6 +40,19 @@ dependencies {
     annotationProcessor 'net.minecraftforge:eventbus-validator:7.0.5'
 }
 
+repositories {
+    // Only to compile the optional block info plugin against
+    maven {
+        url = 'https://api.modrinth.com/maven'
+        content { includeGroup 'maven.modrinth' }
+    }
+}
+
+dependencies {
+    // Optional: shows the factory status when the block info mod is installed (see compat/)
+    compileOnly "maven.modrinth:wthit:${project.wthit_version}"
+}
+
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }
