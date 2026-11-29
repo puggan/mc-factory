@@ -270,15 +270,15 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
         if (!output.isEmpty() && (!output.isStackable()
                 || !ItemStack.isSameItemSameComponents(output, result)
                 || output.getCount() + result.getCount() > output.getMaxStackSize())) {
-            return new FactoryStatus(FactoryStatus.State.OUTPUT_FULL, output.copyWithCount(1));
+            return new FactoryStatus(FactoryStatus.State.OUTPUT_FULL, output.copyWithCount(1), result.copyWithCount(1));
         }
         for (int i = 0; i < 9; i++) {
             ItemStack template = content.get(i);
             if (!template.isEmpty() && content.get(i + 10).isEmpty()) {
-                return new FactoryStatus(FactoryStatus.State.INPUT_EMPTY, template.copyWithCount(1));
+                return new FactoryStatus(FactoryStatus.State.INPUT_EMPTY, template.copyWithCount(1), result.copyWithCount(1));
             }
         }
-        return new FactoryStatus(FactoryStatus.State.PRODUCING, result.copyWithCount(1));
+        return new FactoryStatus(FactoryStatus.State.PRODUCING, result.copyWithCount(1), result.copyWithCount(1));
     }
 
     private boolean validateCrafting() {
