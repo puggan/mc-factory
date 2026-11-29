@@ -1,6 +1,5 @@
 package se.puggan.factory.blocks;
 
-import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.network.chat.Component;
@@ -28,7 +27,6 @@ import se.puggan.factory.Factory;
 import se.puggan.factory.container.FactoryEntity;
 
 public class FactoryBlock extends BaseEntityBlock {
-    public static final MapCodec<FactoryBlock> CODEC = simpleCodec(FactoryBlock::new);
     public static final Component menuTitle = Component.translatable("container.factory");
     public static final BooleanProperty loadedProperty = BooleanProperty.create("loaded");
     public static final BooleanProperty enabledProperty = BlockStateProperties.ENABLED;
@@ -45,11 +43,6 @@ public class FactoryBlock extends BaseEntityBlock {
         bs = bs.setValue(enabledProperty, false);
         bs = bs.setValue(openProperty, false);
         registerDefaultState(bs);
-    }
-
-    @Override
-    protected MapCodec<? extends BaseEntityBlock> codec() {
-        return CODEC;
     }
 
     @Override
