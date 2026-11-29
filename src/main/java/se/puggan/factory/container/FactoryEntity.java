@@ -271,7 +271,7 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
 
         accept = true;
         if (forceUpdate) {
-            setItem(resultSlotIndex, recipe.value().assemble(ci, level.registryAccess()));
+            setItem(resultSlotIndex, recipe.value().assemble(ci));
         }
 
         for (int i = 0; i < 9; i++) {
@@ -325,7 +325,7 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
             return;
         }
 
-        setItem(resultSlotIndex, recipe.value().assemble(ci, level.registryAccess()));
+        setItem(resultSlotIndex, recipe.value().assemble(ci));
     }
 
     /**
@@ -337,7 +337,7 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
             return false;
         }
 
-        ItemStack crafted = recipe.value().assemble(ci, level.registryAccess());
+        ItemStack crafted = recipe.value().assemble(ci);
         ItemStack outputStack = getItem(outputSlotIndex);
         if (outputStack.isEmpty()) {
             setItem(outputSlotIndex, crafted);

@@ -2,7 +2,7 @@ package se.puggan.factory.container;
 
 import java.util.List;
 import java.util.Stack;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenPosition;
 import net.minecraft.client.gui.screens.inventory.AbstractRecipeBookScreen;
 import net.minecraft.client.gui.screens.recipebook.CraftingRecipeBookComponent;
@@ -83,7 +83,8 @@ public class FactoryScreen extends AbstractRecipeBookScreen<FactoryContainer> {
     }
 
     @Override
-    protected void renderBg(GuiGraphics context, float partialTicks, int mouseX, int mouseY) {
+    public void extractBackground(GuiGraphicsExtractor context, int mouseX, int mouseY, float partialTicks) {
+        super.extractBackground(context, mouseX, mouseY, partialTicks);
         context.blit(RenderPipelines.GUI_TEXTURED, GUI_MAP, leftPos, topPos, 0.0F, 0.0F, imageWidth, imageHeight, 256, 256);
         renderSlotsBackgrounds(context);
     }
@@ -92,8 +93,8 @@ public class FactoryScreen extends AbstractRecipeBookScreen<FactoryContainer> {
      * Called with the pose translated to the screen corner, so slot coordinates are used as is.
      */
     @Override
-    protected void renderSlots(GuiGraphics context, int mouseX, int mouseY) {
-        super.renderSlots(context, mouseX, mouseY);
+    protected void extractSlots(GuiGraphicsExtractor context, int mouseX, int mouseY) {
+        super.extractSlots(context, mouseX, mouseY);
 
         // Ghost items: show the locked item, greyed out, in empty enabled input slots
         for (int slotIndex = FactoryEntity.resultSlotIndex + 1; slotIndex < FactoryEntity.outputSlotIndex; ++slotIndex) {
@@ -105,7 +106,7 @@ public class FactoryScreen extends AbstractRecipeBookScreen<FactoryContainer> {
                 if (!iSlot.enabled || iSlot.lockedItem == null) {
                     continue;
                 }
-                context.renderFakeItem(new ItemStack(iSlot.lockedItem, 1), slot.x, slot.y);
+                context.fakeItem(new ItemStack(iSlot.lockedItem, 1), slot.x, slot.y);
                 int alpha = (int) (0.7 * 0xff);
                 int color = (alpha << 24) | 0x8b8b8b;
                 context.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, color);
@@ -113,7 +114,7 @@ public class FactoryScreen extends AbstractRecipeBookScreen<FactoryContainer> {
         }
     }
 
-    private void renderSlotsBackgrounds(GuiGraphics context) {
+    private void renderSlotsBackgrounds(GuiGraphicsExtractor context) {
         List<Slot> normalSlots = new Stack<>();
         List<Slot> disabledSlots = new Stack<>();
         if (enabled) {

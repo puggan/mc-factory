@@ -14,7 +14,7 @@ import net.minecraft.recipebook.ServerPlaceRecipe;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.StackedItemContents;
 import net.minecraft.world.inventory.AbstractCraftingMenu;
-import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.RecipeBookMenu;
 import net.minecraft.world.inventory.RecipeBookType;
 import net.minecraft.world.inventory.Slot;
@@ -441,8 +441,8 @@ public class FactoryContainer extends AbstractCraftingMenu {
     }
 
     @Override
-    public void clicked(int slotId, int dragType, ClickType clickType, Player player) {
-        super.clicked(slotId, dragType, clickType, player);
+    public void clicked(int slotId, int dragType, ContainerInput containerInput, Player player) {
+        super.clicked(slotId, dragType, containerInput, player);
         if (slotId < FactoryEntity.resultSlotIndex) {
             slotsChanged(fInventory);
         }
