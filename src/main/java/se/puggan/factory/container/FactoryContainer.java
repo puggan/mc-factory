@@ -4,22 +4,22 @@ import java.util.ArrayList;
 import java.util.List;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.inventory.CraftingInventory;
-import net.minecraft.inventory.Inventory;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.network.PacketByteBuf;
-import net.minecraft.recipe.Recipe;
-import net.minecraft.recipe.RecipeMatcher;
-import net.minecraft.recipe.book.RecipeBookCategory;
-import net.minecraft.screen.AbstractRecipeScreenHandler;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.screen.slot.SlotActionType;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.player.StackedContents;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.RecipeBookMenu;
+import net.minecraft.world.inventory.RecipeBookType;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.inventory.TransientCraftingContainer;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.level.Level;
 import se.puggan.factory.Factory;
 import se.puggan.factory.blocks.FactoryBlock;
 import se.puggan.factory.container.slot.HiddenSlot;
@@ -28,36 +28,36 @@ import se.puggan.factory.container.slot.PlayerSlot;
 import se.puggan.factory.container.slot.ReceiptSlot;
 import se.puggan.factory.network.StateEnabledMessage;
 
-public class FactoryContainer extends AbstractRecipeScreenHandler<CraftingInventory> {
+public class FactoryContainer extends RecipeBookMenu<TransientCraftingContainer> {
     private List<FactoryScreen> screens;
     private boolean enabled;
-    private final PlayerInventory pInventory;
+    private final Inventory pInventory;
     public FactoryEntity fInventory;
     private boolean loading;
     private final boolean clientSide;
     private BlockPos clientPos;
 
-    public FactoryContainer(int windowId, PlayerInventory playerInventory, Inventory inventory) {
+    public FactoryContainer(int windowId, Inventory playerInventory, Container inventory) {
         this(windowId, null, playerInventory, inventory);
     }
-    public FactoryContainer(int windowId, BlockPos pos, PlayerInventory playerInventory, Inventory inventory) {
+    public FactoryContainer(int windowId, BlockPos pos, Inventory playerInventory, Container inventory) {
         super(Factory.containerType, windowId);
         clientPos = pos;
         screens = new ArrayList<>();
         loading = true;
         pInventory = playerInventory;
-        clientSide = !(pInventory.player instanceof ServerPlayerEntity);
+        clientSide = !(pInventory.player instanceof ServerPlayer);
         if (!(inventory instanceof FactoryEntity)) {
             throw new RuntimeException("Bad inventory type, expected FactoryEntity");
         }
         fInventory = (FactoryEntity) inventory;
-        World world = playerInventory.player.getWorld();
-        if(world.isClient) {
-            enabled = world.getBlockState(pos).get(FactoryBlock.enabledProperty);
+        Level world = playerInventory.player.level();
+        if(world.isClientSide) {
+            enabled = world.getBlockState(pos).getValue(FactoryBlock.enabledProperty);
         } else {
             enabled = fInventory.getState(FactoryBlock.enabledProperty);
         }
-        fInventory.onOpen(playerInventory.player);
+        fInventory.startOpen(playerInventory.player);
         slotInventory();
         loading = false;
         if (enabled) {
@@ -66,13 +66,13 @@ public class FactoryContainer extends AbstractRecipeScreenHandler<CraftingInvent
             deactivate(false);
         }
         lockInput();
-        onContentChanged(fInventory);
+        slotsChanged(fInventory);
     }
-    public FactoryContainer(int windowId, BlockPos pos, PlayerInventory playerInventory) {
-        this(windowId, pos, playerInventory, new FactoryEntity(pos, Factory.factoryBlock.getDefaultState()));
+    public FactoryContainer(int windowId, BlockPos pos, Inventory playerInventory) {
+        this(windowId, pos, playerInventory, new FactoryEntity(pos, Factory.factoryBlock.defaultBlockState()));
     }
 
-    public FactoryContainer(int windowId, PlayerInventory playerInventory, PacketByteBuf extraData) {
+    public FactoryContainer(int windowId, Inventory playerInventory, FriendlyByteBuf extraData) {
         this(windowId, extraData.readBlockPos(), playerInventory);
     }
 
@@ -102,7 +102,7 @@ public class FactoryContainer extends AbstractRecipeScreenHandler<CraftingInvent
         ItemSlot outSlot = new ItemSlot(fInventory, FactoryEntity.outputSlotIndex, 152, 53, false);
         addSlot(outSlot);
         if (enabled) {
-            outSlot.lockItem(outSlot.getStack());
+            outSlot.lockItem(outSlot.getItem());
         }
 
         // Player Hotbar, 0-8
@@ -119,7 +119,7 @@ public class FactoryContainer extends AbstractRecipeScreenHandler<CraftingInvent
     }
 
     @Override
-    public boolean canUse(PlayerEntity player) {
+    public boolean stillValid(Player player) {
         return true;
     }
 
@@ -128,45 +128,45 @@ public class FactoryContainer extends AbstractRecipeScreenHandler<CraftingInvent
     }
 
     @Override
-    public void populateRecipeFinder(RecipeMatcher finder) {
+    public void fillCraftSlotsStackedContents(StackedContents finder) {
         for (int index = 0; index < FactoryEntity.resultSlotIndex; ++index) {
-            ItemStack itemstack = fInventory.getStack(index);
-            finder.addInput(itemstack);
+            ItemStack itemstack = fInventory.getItem(index);
+            finder.accountStack(itemstack);
         }
     }
 
     @Override
-    public void clearCraftingSlots() {
-        fInventory.clear();
+    public void clearCraftingContent() {
+        fInventory.clearContent();
     }
 
     @Override
-    public boolean matches(Recipe<? super CraftingInventory> recipe) {
-        CraftingInventory ci = new CraftingInventory(new DummyContainer(), 3, 3);
+    public boolean recipeMatches(Recipe<? super TransientCraftingContainer> recipe) {
+        TransientCraftingContainer ci = new TransientCraftingContainer(new DummyContainer(), 3, 3);
         for (int i = 0; i < 9; i++) {
-            ci.setStack(i, fInventory.getStack(i));
+            ci.setItem(i, fInventory.getItem(i));
         }
-        return recipe.matches(ci, pInventory.player.getWorld());
+        return recipe.matches(ci, pInventory.player.level());
     }
 
     @Override
-    public int getCraftingResultSlotIndex() {
+    public int getResultSlotIndex() {
         // Crafting output, not factory output
         return FactoryEntity.resultSlotIndex;
     }
 
     @Override
-    public int getCraftingWidth() {
+    public int getGridWidth() {
         return 3;
     }
 
     @Override
-    public int getCraftingHeight() {
+    public int getGridHeight() {
         return 3;
     }
 
     @Override
-    public int getCraftingSlotCount() {
+    public int getSize() {
         return 10;
     }
 
@@ -184,13 +184,13 @@ public class FactoryContainer extends AbstractRecipeScreenHandler<CraftingInvent
     */
 
     @Override
-    public RecipeBookCategory getCategory() {
-        return RecipeBookCategory.CRAFTING;
+    public RecipeBookType getRecipeBookType() {
+        return RecipeBookType.CRAFTING;
     }
 
     @Override
-    public boolean canInsertIntoSlot(int index) {
-        return slots.get(index).canTakeItems(pInventory.player);
+    public boolean shouldMoveToInventory(int index) {
+        return slots.get(index).mayPickup(pInventory.player);
     }
 
     public void lockInput() {
@@ -220,7 +220,7 @@ public class FactoryContainer extends AbstractRecipeScreenHandler<CraftingInvent
                 continue;
             }
 
-            ItemStack stack = slots.get(i - 10).getStack();
+            ItemStack stack = slots.get(i - 10).getItem();
             if (stack.isEmpty()) {
                 if (itemSlot.enabled) {
                     itemSlot.lockItem((Item) null);
@@ -238,7 +238,7 @@ public class FactoryContainer extends AbstractRecipeScreenHandler<CraftingInvent
 
     public boolean activate(boolean send) {
         //<editor-fold desc="ServerSide">
-        if (pInventory.player.getWorld() != null && !pInventory.player.getWorld().isClient) {
+        if (pInventory.player.level() != null && !pInventory.player.level().isClientSide) {
             enabled = true;
             lockInput();
             return true;
@@ -247,7 +247,7 @@ public class FactoryContainer extends AbstractRecipeScreenHandler<CraftingInvent
 
         //<editor-fold desc="Client Side">
         Slot rOut = slots.get(FactoryEntity.resultSlotIndex);
-        if (rOut.getStack().isEmpty()) {
+        if (rOut.getItem().isEmpty()) {
             deactivate(send);
         }
 
@@ -274,13 +274,13 @@ public class FactoryContainer extends AbstractRecipeScreenHandler<CraftingInvent
 
     public boolean deactivate(boolean send) {
         //<editor-fold desc="Server Side">
-        if (pInventory.player.getWorld() != null && !pInventory.player.getWorld().isClient) {
+        if (pInventory.player.level() != null && !pInventory.player.level().isClientSide) {
             for (int i = FactoryEntity.resultSlotIndex + 1; i <= FactoryEntity.outputSlotIndex; i++) {
                 Slot slot = slots.get(i);
                 if (slot instanceof ItemSlot) {
-                    ItemStack stack = slot.getStack();
+                    ItemStack stack = slot.getItem();
                     if (!stack.isEmpty()) {
-                        pInventory.offerOrDrop(stack);
+                        pInventory.placeItemBackInInventory(stack);
                     }
                     ((ItemSlot) slot).enabled = false;
                 }
@@ -288,7 +288,7 @@ public class FactoryContainer extends AbstractRecipeScreenHandler<CraftingInvent
 
             enabled = false;
             lockInput();
-            sendContentUpdates();
+            broadcastChanges();
             return true;
         }
         //</editor-fold>
@@ -318,29 +318,29 @@ public class FactoryContainer extends AbstractRecipeScreenHandler<CraftingInvent
     }
 
     @Override
-    public void onContentChanged(Inventory inventoryIn) {
+    public void slotsChanged(Container inventoryIn) {
         if (loading) {
             Factory.LOGGER.warn("onContentChanged() white loading");
             return;
         }
-        super.onContentChanged(inventoryIn);
+        super.slotsChanged(inventoryIn);
 
-        if (pInventory.player.getWorld().isClient) {
+        if (pInventory.player.level().isClientSide) {
             return;
         }
 
-        ItemStack oldStack = slots.get(FactoryEntity.resultSlotIndex).getStack().copy();
+        ItemStack oldStack = slots.get(FactoryEntity.resultSlotIndex).getItem().copy();
         fInventory.calculateRecipe();
-        ItemStack newStack = slots.get(FactoryEntity.resultSlotIndex).getStack();
-        if (!ItemStack.areEqual(oldStack, newStack)) {
-            sendContentUpdates();
+        ItemStack newStack = slots.get(FactoryEntity.resultSlotIndex).getItem();
+        if (!ItemStack.matches(oldStack, newStack)) {
+            broadcastChanges();
         }
     }
 
     @Override
-    public void onClosed(PlayerEntity playerIn) {
-        super.onClosed(playerIn);
-        fInventory.onClose(playerIn);
+    public void removed(Player playerIn) {
+        super.removed(playerIn);
+        fInventory.stopOpen(playerIn);
         if (clientSide) {
             return;
         }
@@ -365,9 +365,9 @@ public class FactoryContainer extends AbstractRecipeScreenHandler<CraftingInvent
     }
 
     @Override
-    public ItemStack quickMove(PlayerEntity player, int index) {
+    public ItemStack quickMoveStack(Player player, int index) {
         Slot slot = this.slots.get(index);
-        if (slot == null || !slot.hasStack()) {
+        if (slot == null || !slot.hasItem()) {
             return ItemStack.EMPTY;
         }
 
@@ -376,7 +376,7 @@ public class FactoryContainer extends AbstractRecipeScreenHandler<CraftingInvent
         int to = FactoryEntity.outputSlotIndex + 9 * 4;
         boolean reverse = true;
 
-        ItemStack slotStack = slot.getStack();
+        ItemStack slotStack = slot.getItem();
         ItemStack newStack = slotStack.copy();
 
         // Transfer from player (when clicking in the player invetory)
@@ -394,26 +394,26 @@ public class FactoryContainer extends AbstractRecipeScreenHandler<CraftingInvent
         }
 
         //
-        if (!this.insertItem(slotStack, from, to + 1, reverse)) {
+        if (!this.moveItemStackTo(slotStack, from, to + 1, reverse)) {
             return ItemStack.EMPTY;
         }
 
         if (slotStack.isEmpty()) {
-            slot.setStack(ItemStack.EMPTY);
+            slot.setByPlayer(ItemStack.EMPTY);
         } else {
-            slot.markDirty();
+            slot.setChanged();
         }
 
-        onContentChanged(fInventory);
+        slotsChanged(fInventory);
 
         return newStack;
     }
 
     @Override
-    protected boolean insertItem(ItemStack incomingStack, int startIndex, int endIndex, boolean fromLast) {
+    protected boolean moveItemStackTo(ItemStack incomingStack, int startIndex, int endIndex, boolean fromLast) {
         // Use the default if not trying to fill the recipeSlots.
         if (startIndex != 0 || endIndex != FactoryEntity.resultSlotIndex || fromLast) {
-            return super.insertItem(incomingStack, startIndex, endIndex, fromLast);
+            return super.moveItemStackTo(incomingStack, startIndex, endIndex, fromLast);
         }
 
         Factory.LOGGER.warn("Inserting to the recipe");
@@ -422,15 +422,15 @@ public class FactoryContainer extends AbstractRecipeScreenHandler<CraftingInvent
 
         for(int index = startIndex; index < endIndex; index++) {
             Slot indexSlot = this.slots.get(index);
-            ItemStack indexStack = indexSlot.getStack();
-            if (indexStack.isEmpty() && indexSlot.canInsert(incomingStack)) {
+            ItemStack indexStack = indexSlot.getItem();
+            if (indexStack.isEmpty() && indexSlot.mayPlace(incomingStack)) {
                 if (incomingStack.getCount() > 1) {
-                    indexSlot.setStack(incomingStack.split(1));
+                    indexSlot.setByPlayer(incomingStack.split(1));
                 } else {
-                    indexSlot.setStack(incomingStack.split(incomingStack.getCount()));
+                    indexSlot.setByPlayer(incomingStack.split(incomingStack.getCount()));
                 }
 
-                indexSlot.markDirty();
+                indexSlot.setChanged();
                 inserted = true;
             }
         }
@@ -439,17 +439,17 @@ public class FactoryContainer extends AbstractRecipeScreenHandler<CraftingInvent
     }
 
     @Override
-    public void onSlotClick(int slotId, int dragType, SlotActionType clickType, PlayerEntity player) {
-        super.onSlotClick(slotId, dragType, clickType, player);
+    public void clicked(int slotId, int dragType, ClickType clickType, Player player) {
+        super.clicked(slotId, dragType, clickType, player);
         if (slotId < FactoryEntity.resultSlotIndex) {
-            onContentChanged(fInventory);
+            slotsChanged(fInventory);
         }
     }
 
     @Environment(EnvType.CLIENT)
     @Override
-    public void updateSlotStacks(int revision, List<ItemStack> itemList, ItemStack cursorStack) {
-        super.updateSlotStacks(revision, itemList, cursorStack);
+    public void initializeContents(int revision, List<ItemStack> itemList, ItemStack cursorStack) {
+        super.initializeContents(revision, itemList, cursorStack);
         lockInput();
     }
 }
