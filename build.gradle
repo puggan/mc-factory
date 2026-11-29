@@ -12,6 +12,11 @@ group = project.maven_group
 repositories {
     mavenCentral()
     maven { url = 'https://maven.fabricmc.net/' }
+    // Jade, only to compile the optional block info plugin against
+    maven {
+        url = 'https://api.modrinth.com/maven'
+        content { includeGroup 'maven.modrinth' }
+    }
 }
 
 dependencies {
@@ -22,6 +27,9 @@ dependencies {
 
     // Fabric API. This is technically optional, but you probably want it anyway.
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+
+    // Optional: Jade shows the factory status when it is installed (see compat/jade)
+    modCompileOnly "maven.modrinth:jade:${project.jade_version}"
 
 }
 
