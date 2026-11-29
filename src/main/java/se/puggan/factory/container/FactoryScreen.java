@@ -1,5 +1,6 @@
 package se.puggan.factory.container;
 
+import java.util.ArrayList;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Matrix4f;
@@ -12,6 +13,8 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.recipebook.RecipeBookComponent;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.TextComponent;
+import net.minecraft.network.chat.TranslatableComponent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.Slot;
@@ -38,6 +41,10 @@ public class FactoryScreen extends AbstractContainerScreen<FactoryContainer> {
     private final FactoryContainer fContainer;
     private EnabledButton enabledButton;
     private ImageButton recipeButton;
+    /** Shown above the result when several recipes match; opens the row of possible results. */
+    private Button chooseButton;
+    private final List<ChoiceButton> choiceButtons = new ArrayList<>();
+    private boolean choicesOpen;
     private final int rButtonX = 150;
     private final int rButtonY = 33;
     private final int eButtonX = 60;
@@ -60,6 +67,7 @@ public class FactoryScreen extends AbstractContainerScreen<FactoryContainer> {
     public void rePositionButtons() {
         recipeButton.setPosition(leftPos + rButtonX, topPos + rButtonY);
         enabledButton.setPosition(leftPos + eButtonX, topPos + eButtonY);
+        updateChoiceButtons();
     }
 
     public void enable() {
@@ -105,6 +113,14 @@ public class FactoryScreen extends AbstractContainerScreen<FactoryContainer> {
         );
 
         addRenderableWidget(recipeButton);
+
+        chooseButton = addRenderableWidget(new Button(0, 0, 12, 12, new TextComponent("\u25BC"),
+                button -> choicesOpen = !choicesOpen,
+                (button, pose, mouseX, mouseY) -> renderTooltip(pose, new TranslatableComponent("factory.choose_result"), mouseX, mouseY)));
+        choiceButtons.clear();
+        for (int i = 0; i < FactoryEntity.MAX_CHOICES; i++) {
+            choiceButtons.add(addRenderableWidget(new ChoiceButton(i)));
+        }
         leftPos = recipeBookGui.updateScreenPosition(width, imageWidth);
         rePositionButtons();
     }
@@ -113,6 +129,60 @@ public class FactoryScreen extends AbstractContainerScreen<FactoryContainer> {
     protected void containerTick() {
         super.containerTick();
         this.recipeBookGui.tick();
+        updateChoiceButtons();
+    }
+
+    /** The choose button only shows when there is a choice, and only works while the factory is off. */
+    private void updateChoiceButtons() {
+        int count = fContainer.getChoiceCount();
+        if (count < 2 || enabled) {
+            choicesOpen = false;
+        }
+        chooseButton.visible = count > 1;
+        chooseButton.active = !enabled;
+        chooseButton.x = leftPos + 154;
+        chooseButton.y = topPos + 3;
+        // The row of results sits centred above the result slot, just above the panel
+        int rowX = leftPos + 160 - count * 9;
+        for (ChoiceButton button : choiceButtons) {
+            button.visible = choicesOpen && button.index < count;
+            button.x = rowX + button.index * 18;
+            button.y = topPos - 20;
+        }
+    }
+
+    private void choose(int index) {
+        choicesOpen = false;
+        if (minecraft != null && minecraft.gameMode != null) {
+            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, FactoryContainer.CHOICE_BUTTON + index);
+        }
+    }
+
+    /** One possible result in the choose row; the chosen one has a green frame. */
+    private class ChoiceButton extends Button {
+        private final int index;
+
+        ChoiceButton(int index) {
+            super(0, 0, 18, 18, TextComponent.EMPTY, button -> choose(index), (button, pose, mouseX, mouseY) -> {
+                ItemStack stack = fContainer.getChoice(index);
+                if (!stack.isEmpty()) {
+                    renderTooltip(pose, stack.getHoverName(), mouseX, mouseY);
+                }
+            });
+            this.index = index;
+            visible = false;
+        }
+
+        @Override
+        public void renderButton(PoseStack pose, int mouseX, int mouseY, float delta) {
+            boolean selected = fContainer.getSelectedChoice() == index;
+            fill(pose, x, y, x + 18, y + 18, selected ? 0xFF3FBF3F : 0xFF373737);
+            fill(pose, x + 1, y + 1, x + 17, y + 17, isHovered() ? 0xFFC6C6C6 : 0xFF8B8B8B);
+            itemRenderer.renderAndDecorateItem(fContainer.getChoice(index), x + 1, y + 1);
+            if (isHovered()) {
+                renderToolTip(pose, mouseX, mouseY);
+            }
+        }
     }
 
     public void render(PoseStack matrices, int mouseX, int mouseY, float partialTicks) {
