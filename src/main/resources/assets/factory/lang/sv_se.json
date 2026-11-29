@@ -1,4 +1,10 @@
 {
   "block.factory.factory": "Fabrik",
-  "container.factory": "Fabrik"
+  "container.factory": "Fabrik",
+  "factory.status.disabled": "Avstängd",
+  "factory.status.no_recipe": "Inget recept",
+  "factory.status.output_full": "Utdata full: %s",
+  "factory.status.input_empty": "Saknar: %s",
+  "factory.status.producing": "Tillverkar %s",
+  "config.jade.plugin_factory.status": "Fabrikens status"
 }

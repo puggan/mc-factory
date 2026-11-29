@@ -1,4 +1,10 @@
 {
   "block.factory.factory": "Factory",
-  "container.factory": "Factory"
+  "container.factory": "Factory",
+  "factory.status.disabled": "Disabled",
+  "factory.status.no_recipe": "No recipe",
+  "factory.status.output_full": "Output full: %s",
+  "factory.status.input_empty": "Input empty: %s",
+  "factory.status.producing": "Producing %s",
+  "config.jade.plugin_factory.status": "Factory status"
 }

@@ -1,4 +1,9 @@
 # Changelog 
+## v1.4.2
+* Jade support: looking at a factory shows what it is doing: No recipe, Disabled, Output full, Input empty (with the missing ingredient) or Producing (with the result)
+* Bugfix, the factory could be enabled without a recipe
+* The mod is shown as "Workbench Factory" in mod lists
+
 ## v1.4.1
 * Quilt support: the required Fabric Loader version is lowered to 0.19.3, so it also loads on Quilt Loader
 

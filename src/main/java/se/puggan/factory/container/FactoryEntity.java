@@ -233,6 +233,38 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
         setItem(toIndex, toStack);
     }
 
+    /** A recipe is set: the pattern makes something (the result preview is shown). */
+    public boolean hasRecipe() {
+        return getBlockState().getValue(FactoryBlock.loadedProperty) && !content.get(resultSlotIndex).isEmpty();
+    }
+
+    /**
+     * For block info mods: no recipe, disabled, output full, input empty or producing (checked in that
+     * order, the same rules as validateCrafting() and craftingOutput()).
+     */
+    public FactoryStatus getStatus() {
+        if (!hasRecipe()) {
+            return FactoryStatus.of(FactoryStatus.State.NO_RECIPE);
+        }
+        if (!getBlockState().getValue(FactoryBlock.enabledProperty)) {
+            return FactoryStatus.of(FactoryStatus.State.DISABLED);
+        }
+        ItemStack result = content.get(resultSlotIndex);
+        ItemStack output = content.get(outputSlotIndex);
+        if (!output.isEmpty() && (!output.isStackable()
+                || !ItemStack.isSameItemSameComponents(output, result)
+                || output.getCount() + result.getCount() > output.getMaxStackSize())) {
+            return new FactoryStatus(FactoryStatus.State.OUTPUT_FULL, output.copyWithCount(1));
+        }
+        for (int i = 0; i < 9; i++) {
+            ItemStack template = content.get(i);
+            if (!template.isEmpty() && content.get(i + 10).isEmpty()) {
+                return new FactoryStatus(FactoryStatus.State.INPUT_EMPTY, template.copyWithCount(1));
+            }
+        }
+        return new FactoryStatus(FactoryStatus.State.PRODUCING, result.copyWithCount(1));
+    }
+
     private boolean validateCrafting() {
         if (level == null || level.isClientSide()) {
             accept = false;

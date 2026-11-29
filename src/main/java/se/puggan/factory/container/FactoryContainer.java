@@ -248,9 +248,11 @@ public class FactoryContainer extends AbstractCraftingMenu {
         //</editor-fold>
 
         //<editor-fold desc="Client Side">
+        // No recipe: refuse to enable (this used to fall through and enable anyway)
         Slot rOut = slots.get(FactoryEntity.resultSlotIndex);
         if (rOut.getItem().isEmpty()) {
             deactivate(send);
+            return false;
         }
 
         for (FactoryScreen screen : screens) {
