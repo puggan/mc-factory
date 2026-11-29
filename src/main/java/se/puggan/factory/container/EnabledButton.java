@@ -1,22 +1,17 @@
 package se.puggan.factory.container;
 
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.ImageButton;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.network.chat.Component;
 
-public class EnabledButton extends ImageButton {
+public class EnabledButton extends Button {
     public boolean enabled;
     private final Runnable onFunction;
     private final Runnable offFunction;
 
     public EnabledButton(int xIn, int yIn, boolean enabled, Runnable onPress, Runnable offPress) {
-        super(
-                xIn, yIn,
-                20, 18,
-                177, 0,
-                19,
-                FactoryScreen.GUI_MAP, (button) -> {
-                }
-        );
+        super(xIn, yIn, 20, 18, Component.empty(), (button) -> {
+        }, DEFAULT_NARRATION);
         this.enabled = enabled;
         onFunction = onPress;
         offFunction = offPress;
@@ -34,7 +29,7 @@ public class EnabledButton extends ImageButton {
     }
 
     @Override
-    public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
+    protected void renderWidget(GuiGraphics context, int mouseX, int mouseY, float delta) {
         /*
          * Green button: 177, 0, 20, 18
          * Green pressed button: 177, 19, 20, 18
@@ -42,7 +37,7 @@ public class EnabledButton extends ImageButton {
          * Red pressed button: 198, 19, 20, 18
          */
         float textureX = enabled ? 177 : 198;
-        float textureY = isHoveredOrFocused() ? 19 : 0;
-        graphics.blit(FactoryScreen.GUI_MAP, getX(), getY(), textureX, textureY, width, height, 256, 256);
+        float textureY = isHovered() ? 19 : 0;
+        context.blit(FactoryScreen.GUI_MAP, getX(), getY(), textureX, textureY, width, height, 256, 256);
     }
 }

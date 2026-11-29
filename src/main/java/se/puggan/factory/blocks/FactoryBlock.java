@@ -1,13 +1,11 @@
 package se.puggan.factory.blocks;
 
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraftforge.network.NetworkHooks;
-
+import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.Container;
 import net.minecraft.world.Containers;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -29,6 +27,7 @@ import se.puggan.factory.Factory;
 import se.puggan.factory.container.FactoryEntity;
 
 public class FactoryBlock extends BaseEntityBlock {
+    public static final MapCodec<FactoryBlock> CODEC = simpleCodec(settings -> new FactoryBlock());
     public static final Component menuTitle = Component.translatable("container.factory");
     public static final BooleanProperty loadedProperty = BooleanProperty.create("loaded");
     public static final BooleanProperty enabledProperty = BlockStateProperties.ENABLED;
@@ -38,7 +37,7 @@ public class FactoryBlock extends BaseEntityBlock {
     public static BlockPos lastBlockPosition;
 
     public FactoryBlock() {
-        super(BlockBehaviour.Properties.copy(Blocks.CRAFTING_TABLE));
+        super(BlockBehaviour.Properties.ofFullCopy(Blocks.CRAFTING_TABLE));
         BlockState bs = defaultBlockState();
         bs = bs.setValue(loadedProperty, false);
         bs = bs.setValue(enabledProperty, false);
@@ -47,9 +46,13 @@ public class FactoryBlock extends BaseEntityBlock {
     }
 
     @Override
-    @Deprecated
-    public InteractionResult use(BlockState state, Level world, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
-        InteractionResult defaultType = super.use(state, world, pos, player, hand, hit);
+    protected MapCodec<? extends BaseEntityBlock> codec() {
+        return CODEC;
+    }
+
+    @Override
+    protected InteractionResult useWithoutItem(BlockState state, Level world, BlockPos pos, Player player, BlockHitResult hit) {
+        InteractionResult defaultType = super.useWithoutItem(state, world, pos, player, hit);
 
         if (defaultType != InteractionResult.PASS) {
             return defaultType;
@@ -75,7 +78,7 @@ public class FactoryBlock extends BaseEntityBlock {
         FactoryEntity entity = (FactoryEntity) blockEntity;
 
         // Sends the position, read by the client side FactoryContainer(int, Inventory, FriendlyByteBuf)
-        NetworkHooks.openScreen((ServerPlayer) player, entity, pos);
+        ((ServerPlayer) player).openMenu(entity, pos);
 
         //NamedScreenHandlerFactory container = state.createScreenHandlerFactory(world, pos);
         //player.openHandledScreen(container);

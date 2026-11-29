@@ -28,7 +28,6 @@ public class FactoryScreen extends AbstractContainerScreen<FactoryContainer> {
      * Red pressed button: 198, 19, 20, 18
      */
     public static final ResourceLocation GUI_MAP = new ResourceLocation("factory:textures/gui/factory_map.png");
-    private static final ResourceLocation RECIPE_BUTTON_TEXTURE = new ResourceLocation("textures/gui/recipe_button.png");
     private final RecipeBookComponent recipeBookGui = new RecipeBookComponent();
 
     private boolean enabled;
@@ -94,10 +93,7 @@ public class FactoryScreen extends AbstractContainerScreen<FactoryContainer> {
                 rButtonY,
                 20,
                 18,
-                0,
-                0,
-                19,
-                RECIPE_BUTTON_TEXTURE,
+                RecipeBookComponent.RECIPE_BUTTON_SPRITES,
                 this::recipeToggle
         );
 
@@ -113,45 +109,45 @@ public class FactoryScreen extends AbstractContainerScreen<FactoryContainer> {
     }
 
     @Override
-    public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTicks) {
-        renderBackground(graphics);
-        recipeBookGui.render(graphics, mouseX, mouseY, partialTicks);
-        super.render(graphics, mouseX, mouseY, partialTicks);
-        renderSlotsBackgrounds(graphics);
+    public void render(GuiGraphics context, int mouseX, int mouseY, float partialTicks) {
+        super.render(context, mouseX, mouseY, partialTicks);
+        recipeBookGui.render(context, mouseX, mouseY, partialTicks);
+        renderSlotsBackgrounds(context);
 
         // Ghost items: show the locked item, greyed out, in empty enabled input slots
-        graphics.pose().pushPose();
-        graphics.pose().translate(this.leftPos, this.topPos, 0.0F);
+        context.pose().pushPose();
+        context.pose().translate(this.leftPos, this.topPos, 0.0F);
         for (int slotIndex = FactoryEntity.resultSlotIndex + 1; slotIndex < FactoryEntity.outputSlotIndex; ++slotIndex) {
             Slot slot = menu.slots.get(slotIndex);
             if (slot.hasItem()) {
                 continue;
             }
             if (slot instanceof ItemSlot iSlot) {
-                if (!iSlot.enabled || iSlot.lockedItem == null) {
+                if (!iSlot.enabled) {
                     continue;
                 }
-                graphics.renderItem(new ItemStack(iSlot.lockedItem, 1), slot.x, slot.y);
+                ItemStack fakeStack = new ItemStack(iSlot.lockedItem, 1);
+                context.renderFakeItem(fakeStack, slot.x, slot.y);
                 int alpha = (int) (0.7 * 0xff);
                 int color = (alpha << 24) | 0x8b8b8b;
-                graphics.fill(RenderType.guiGhostRecipeOverlay(), slot.x, slot.y, slot.x + 16, slot.y + 16, color);
+                context.fill(RenderType.guiGhostRecipeOverlay(), slot.x, slot.y, slot.x + 16, slot.y + 16, color);
             }
         }
-        graphics.pose().popPose();
+        context.pose().popPose();
 
-        recipeBookGui.renderGhostRecipe(graphics, leftPos, topPos, true, partialTicks);
-        renderTooltip(graphics, mouseX, mouseY);
-        recipeBookGui.renderTooltip(graphics, leftPos, topPos, mouseX, mouseY);
+        recipeBookGui.renderGhostRecipe(context, leftPos, topPos, true, partialTicks);
+        renderTooltip(context, mouseX, mouseY);
+        recipeBookGui.renderTooltip(context, leftPos, topPos, mouseX, mouseY);
 
-        magicalSpecialHackyFocus(recipeBookGui);
+        setFocused(recipeBookGui);
     }
 
     @Override
-    protected void renderBg(GuiGraphics graphics, float partialTicks, int mouseX, int mouseY) {
-        graphics.blit(GUI_MAP, leftPos, topPos, 0, 0, this.imageWidth, this.imageHeight);
+    protected void renderBg(GuiGraphics context, float partialTicks, int mouseX, int mouseY) {
+        context.blit(GUI_MAP, leftPos, topPos, 0, 0, this.imageWidth, this.imageHeight);
     }
 
-    private void renderSlotsBackgrounds(GuiGraphics graphics) {
+    private void renderSlotsBackgrounds(GuiGraphics context) {
         List<Slot> normalSlots = new Stack<>();
         List<Slot> disabledSlots = new Stack<>();
         if (enabled) {
@@ -175,11 +171,11 @@ public class FactoryScreen extends AbstractContainerScreen<FactoryContainer> {
 
         for (Slot slot : disabledSlots) {
             // slot off: 151, 16, 18x18
-            graphics.blit(GUI_MAP, slot.x + leftPos - 1, slot.y + topPos - 1, 151, 16, 18, 18);
+            context.blit(GUI_MAP, slot.x + leftPos - 1, slot.y + topPos - 1, 151, 16, 18, 18);
         }
         for (Slot slot : normalSlots) {
             // slot on: 151, 83, 18x18
-            graphics.blit(GUI_MAP, slot.x + leftPos - 1, slot.y + topPos - 1, 151, 83, 18, 18);
+            context.blit(GUI_MAP, slot.x + leftPos - 1, slot.y + topPos - 1, 151, 83, 18, 18);
         }
     }
 }

@@ -2,24 +2,24 @@ package se.puggan.factory.container;
 
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.player.StackedContents;
 import net.minecraft.world.inventory.ClickType;
-import net.minecraft.world.inventory.CraftingContainer;
-import net.minecraft.world.inventory.TransientCraftingContainer;
 import net.minecraft.world.inventory.RecipeBookMenu;
 import net.minecraft.world.inventory.RecipeBookType;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.inventory.TransientCraftingContainer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.Level;
 import se.puggan.factory.Factory;
 import se.puggan.factory.blocks.FactoryBlock;
@@ -29,7 +29,7 @@ import se.puggan.factory.container.slot.PlayerSlot;
 import se.puggan.factory.container.slot.ReceiptSlot;
 import se.puggan.factory.network.StateEnabledMessage;
 
-public class FactoryContainer extends RecipeBookMenu<CraftingContainer> {
+public class FactoryContainer extends RecipeBookMenu<TransientCraftingContainer> {
     private List<FactoryScreen> screens;
     private boolean enabled;
     private final Inventory pInventory;
@@ -73,6 +73,7 @@ public class FactoryContainer extends RecipeBookMenu<CraftingContainer> {
         this(windowId, pos, playerInventory, new FactoryEntity(pos, Factory.BLOCK.get().defaultBlockState()));
     }
 
+    /** Client side, opened with the block position sent by ServerPlayer.openMenu(provider, pos) */
     public FactoryContainer(int windowId, Inventory playerInventory, FriendlyByteBuf extraData) {
         this(windowId, extraData.readBlockPos(), playerInventory);
     }
@@ -142,12 +143,12 @@ public class FactoryContainer extends RecipeBookMenu<CraftingContainer> {
     }
 
     @Override
-    public boolean recipeMatches(Recipe<? super CraftingContainer> recipe) {
-        CraftingContainer ci = new TransientCraftingContainer(new DummyContainer(), 3, 3);
+    public boolean recipeMatches(RecipeHolder<? extends Recipe<TransientCraftingContainer>> recipe) {
+        TransientCraftingContainer ci = new TransientCraftingContainer(new DummyContainer(), 3, 3);
         for (int i = 0; i < 9; i++) {
             ci.setItem(i, fInventory.getItem(i));
         }
-        return recipe.matches(ci, pInventory.player.level());
+        return recipe.value().matches(ci, pInventory.player.level());
     }
 
     @Override
@@ -400,7 +401,7 @@ public class FactoryContainer extends RecipeBookMenu<CraftingContainer> {
         }
 
         if (slotStack.isEmpty()) {
-            slot.set(ItemStack.EMPTY);
+            slot.setByPlayer(ItemStack.EMPTY);
         } else {
             slot.setChanged();
         }
@@ -426,9 +427,9 @@ public class FactoryContainer extends RecipeBookMenu<CraftingContainer> {
             ItemStack indexStack = indexSlot.getItem();
             if (indexStack.isEmpty() && indexSlot.mayPlace(incomingStack)) {
                 if (incomingStack.getCount() > 1) {
-                    indexSlot.set(incomingStack.split(1));
+                    indexSlot.setByPlayer(incomingStack.split(1));
                 } else {
-                    indexSlot.set(incomingStack.split(incomingStack.getCount()));
+                    indexSlot.setByPlayer(incomingStack.split(incomingStack.getCount()));
                 }
 
                 indexSlot.setChanged();

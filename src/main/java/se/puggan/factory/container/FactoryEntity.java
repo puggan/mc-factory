@@ -5,28 +5,29 @@ import java.util.Optional;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import net.minecraftforge.common.capabilities.Capability;
-import net.minecraftforge.common.util.LazyOptional;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.common.util.LazyOptional;
 import net.minecraftforge.items.IItemHandler;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.WorldlyContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.StackedContents;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.inventory.CraftingContainer;
-import net.minecraft.world.inventory.TransientCraftingContainer;
-import net.minecraft.world.inventory.RecipeHolder;
+import net.minecraft.world.inventory.RecipeCraftingHolder;
 import net.minecraft.world.inventory.StackedContentsCompatible;
+import net.minecraft.world.inventory.TransientCraftingContainer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingRecipe;
-import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.ShapedRecipe;
 import net.minecraft.world.item.crafting.ShapelessRecipe;
@@ -41,12 +42,12 @@ import se.puggan.factory.blocks.FactoryBlock;
 import se.puggan.factory.util.IntPair;
 
 // implements ISidedInventory
-public class FactoryEntity extends RandomizableContainerBlockEntity implements RecipeHolder, StackedContentsCompatible, WorldlyContainer {
+public class FactoryEntity extends RandomizableContainerBlockEntity implements RecipeCraftingHolder, StackedContentsCompatible, WorldlyContainer {
     public static final int resultSlotIndex = 9;
     public static final int outputSlotIndex = 19;
     public final int SIZE = 20;
     private NonNullList<ItemStack> content = NonNullList.withSize(SIZE, ItemStack.EMPTY);
-    private CraftingRecipe recipe;
+    private RecipeHolder<CraftingRecipe> recipe;
     private int timer;
     private boolean valid;
     private boolean accept;
@@ -83,16 +84,16 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
     }
 
     @Override
-    protected void saveAdditional(@Nonnull CompoundTag compound) {
-        super.saveAdditional(compound);
-        ContainerHelper.saveAllItems(compound, content);
+    protected void saveAdditional(CompoundTag compound, HolderLookup.Provider registryLookup) {
+        super.saveAdditional(compound, registryLookup);
+        ContainerHelper.saveAllItems(compound, content, registryLookup);
     }
 
     @Override
-    public void load(CompoundTag compound) {
-        super.load(compound);
+    protected void loadAdditional(CompoundTag compound, HolderLookup.Provider registryLookup) {
+        super.loadAdditional(compound, registryLookup);
         content = NonNullList.withSize(this.getContainerSize(), ItemStack.EMPTY);
-        ContainerHelper.loadAllItems(compound, content);
+        ContainerHelper.loadAllItems(compound, content, registryLookup);
         itemHandler.dirty();
     }
 
@@ -263,16 +264,16 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
                 return false;
             }
             forceUpdate = true;
-        } else if (!(recipe instanceof ShapelessRecipe) && !(recipe instanceof ShapedRecipe)) {
+        } else if (!(recipe.value() instanceof ShapelessRecipe) && !(recipe.value() instanceof ShapedRecipe)) {
             forceUpdate = true;
         }
 
-        CraftingContainer ci = new TransientCraftingContainer(new DummyContainer(), 3, 3);
+        TransientCraftingContainer ci = new TransientCraftingContainer(new DummyContainer(), 3, 3);
         for (int i = 0; i < 9; i++) {
             ci.setItem(i, content.get(i));
         }
 
-        if (!recipe.matches(ci, level)) {
+        if (!recipe.value().matches(ci, level)) {
             recipe = null;
             accept = false;
             return false;
@@ -280,7 +281,7 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
 
         accept = true;
         if (forceUpdate) {
-            setItem(resultSlotIndex, recipe.assemble(ci, level.registryAccess()));
+            setItem(resultSlotIndex, recipe.value().assemble(ci, level.registryAccess()));
         }
 
         for (int i = 0; i < 9; i++) {
@@ -292,13 +293,14 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
             ci.setItem(i, inputStack);
         }
 
-        return recipe.matches(ci, level);
+        return recipe.value().matches(ci, level);
     }
 
     @Override
-    public void setRecipeUsed(@Nullable Recipe<?> newRecipe) {
-        boolean loaded = newRecipe instanceof CraftingRecipe;
-        recipe = loaded ? (CraftingRecipe) newRecipe : null;
+    @SuppressWarnings("unchecked")
+    public void setRecipeUsed(@Nullable RecipeHolder<?> newRecipe) {
+        boolean loaded = newRecipe != null && newRecipe.value() instanceof CraftingRecipe;
+        recipe = loaded ? (RecipeHolder<CraftingRecipe>) newRecipe : null;
         if (level == null || level.isClientSide) {
             return;
         }
@@ -315,7 +317,7 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
      * not the recipe's fixed output.
      */
     public void templateOutput() {
-        CraftingContainer ci = new TransientCraftingContainer(new DummyContainer(), 3, 3);
+        TransientCraftingContainer ci = new TransientCraftingContainer(new DummyContainer(), 3, 3);
         for (int i = 0; i < 9; i++) {
             ItemStack stack = content.get(i);
             Item item = stack.getItem();
@@ -328,28 +330,28 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
             }
         }
 
-        if (!recipe.matches(ci, level)) {
+        if (!recipe.value().matches(ci, level)) {
             setRecipeUsed(null);
             return;
         }
 
-        setItem(resultSlotIndex, recipe.assemble(ci, level.registryAccess()));
+        setItem(resultSlotIndex, recipe.value().assemble(ci, level.registryAccess()));
     }
 
     /**
      * Craft one result from the input slots into the output slot.
      */
     public boolean craftingOutput() {
-        CraftingContainer ci = new TransientCraftingContainer(new DummyContainer(), 3, 3);
+        TransientCraftingContainer ci = new TransientCraftingContainer(new DummyContainer(), 3, 3);
         for (int i = 0; i < 9; i++) {
             ci.setItem(i, content.get(10 + i));
         }
 
-        if (!recipe.matches(ci, level)) {
+        if (!recipe.value().matches(ci, level)) {
             return false;
         }
 
-        ItemStack crafted = recipe.assemble(ci, level.registryAccess());
+        ItemStack crafted = recipe.value().assemble(ci, level.registryAccess());
         ItemStack outputStack = getItem(outputSlotIndex);
         if (outputStack.isEmpty()) {
             setItem(outputSlotIndex, crafted);
@@ -357,7 +359,7 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
             if (!outputStack.isStackable()) {
                 return false;
             }
-            if (!ItemStack.isSameItemSameTags(outputStack, crafted)) {
+            if (!ItemStack.isSameItemSameComponents(outputStack, crafted)) {
                 return false;
             }
             if (outputStack.getMaxStackSize() < outputStack.getCount() + crafted.getCount()) {
@@ -378,21 +380,21 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
 
     @Nullable
     @Override
-    public CraftingRecipe getRecipeUsed() {
+    public RecipeHolder<CraftingRecipe> getRecipeUsed() {
         return recipe;
     }
 
     @Nullable
-    public CraftingRecipe calculateRecipe() {
+    public RecipeHolder<CraftingRecipe> calculateRecipe() {
         if (level == null) {
             return null;
         }
 
-        CraftingContainer ci = new TransientCraftingContainer(new DummyContainer(), 3, 3);
+        TransientCraftingContainer ci = new TransientCraftingContainer(new DummyContainer(), 3, 3);
         for (int i = 0; i < 9; i++) {
             ci.setItem(i, content.get(i));
         }
-        if (recipe != null && recipe.matches(ci, level)) {
+        if (recipe != null && recipe.value().matches(ci, level)) {
             if (!level.isClientSide) {
                 setRecipeUsed(recipe);
             }
@@ -403,7 +405,7 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
             return null;
         }
 
-        Optional<CraftingRecipe> optional = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, ci, level);
+        Optional<RecipeHolder<CraftingRecipe>> optional = level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING, ci, level);
         if (!optional.isPresent()) {
             if (recipe != null) {
                 setRecipeUsed(null);
@@ -411,7 +413,7 @@ public class FactoryEntity extends RandomizableContainerBlockEntity implements R
             return null;
         }
 
-        CraftingRecipe newRecipe = optional.get();
+        RecipeHolder<CraftingRecipe> newRecipe = optional.get();
         if (newRecipe != recipe) {
             setRecipeUsed(newRecipe);
         }

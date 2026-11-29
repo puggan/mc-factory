@@ -1,12 +1,12 @@
 package se.puggan.factory.network;
 
-import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.network.NetworkEvent;
+import net.minecraftforge.event.network.CustomPayloadEvent;
+import net.minecraftforge.network.PacketDistributor;
 import se.puggan.factory.Factory;
 import se.puggan.factory.blocks.FactoryBlock;
 import se.puggan.factory.container.FactoryContainer;
@@ -34,9 +34,9 @@ public class StateEnabledMessage {
         pb.writeBoolean(enabled);
     }
 
-    public void handle(Supplier<NetworkEvent.Context> contextSupplier) {
-        NetworkEvent.Context context = contextSupplier.get();
-        context.enqueueWork(() -> apply(context.getSender()));
+    /** Registered with consumerMainThread, so this runs on the server thread */
+    public void handle(CustomPayloadEvent.Context context) {
+        apply(context.getSender());
         context.setPacketHandled(true);
     }
 
@@ -67,6 +67,6 @@ public class StateEnabledMessage {
     }
 
     public static void sendToServer(BlockPos pos, boolean enabled) {
-        FactoryNetwork.CHANNEL.sendToServer(new StateEnabledMessage(pos, enabled));
+        FactoryNetwork.CHANNEL.send(new StateEnabledMessage(pos, enabled), PacketDistributor.SERVER.noArg());
     }
 }
