@@ -3,7 +3,6 @@ package se.puggan.factory.compat.jade;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.resources.Identifier;
-import se.puggan.factory.Factory;
 import se.puggan.factory.blocks.FactoryBlock;
 import se.puggan.factory.container.FactoryEntity;
 import se.puggan.factory.container.FactoryStatus;
@@ -23,21 +22,21 @@ import snownee.jade.api.config.IPluginConfig;
  */
 @WailaPlugin("factory")
 public class FactoryJadePlugin implements IWailaPlugin {
+    private static final Identifier UID = Identifier.fromNamespaceAndPath("factory", "status");
+
     @Override
     public void register(IWailaCommonRegistration registration) {
-        registration.registerBlockDataProvider(StatusProvider.INSTANCE, FactoryEntity.class);
+        registration.registerBlockDataProvider(StatusData.INSTANCE, FactoryEntity.class);
     }
 
     @Override
     public void registerClient(IWailaClientRegistration registration) {
-        registration.registerBlockComponent(StatusProvider.INSTANCE, FactoryBlock.class);
+        registration.registerBlockComponent(StatusLine.INSTANCE, FactoryBlock.class);
     }
 
-    /** The server sends the factory's status; the client adds it as one line. */
-    public enum StatusProvider implements IBlockComponentProvider, StreamServerDataProvider<BlockAccessor, FactoryStatus> {
+    /** Server side: sends the factory's status. (Jade wants data and tooltip providers to be separate.) */
+    public enum StatusData implements StreamServerDataProvider<BlockAccessor, FactoryStatus> {
         INSTANCE;
-
-        private static final Identifier UID = Identifier.fromNamespaceAndPath(Factory.MOD_ID, "status");
 
         @Override
         public Identifier getUid() {
@@ -53,10 +52,20 @@ public class FactoryJadePlugin implements IWailaPlugin {
         public StreamCodec<RegistryFriendlyByteBuf, FactoryStatus> streamCodec() {
             return FactoryStatus.STREAM_CODEC;
         }
+    }
+
+    /** Client side: adds the status as one line. */
+    public enum StatusLine implements IBlockComponentProvider {
+        INSTANCE;
+
+        @Override
+        public Identifier getUid() {
+            return UID;
+        }
 
         @Override
         public void appendTooltip(ITooltip tooltip, BlockAccessor accessor, IPluginConfig config) {
-            decodeFromData(accessor).ifPresent(status -> tooltip.add(status.describe()));
+            StatusData.INSTANCE.decodeFromData(accessor).ifPresent(status -> tooltip.add(status.describe()));
         }
     }
 }
