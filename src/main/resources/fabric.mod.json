@@ -27,6 +27,9 @@
     ],
     "server": [
       "se.puggan.factory.Factory"
+    ],
+    "jade": [
+      "se.puggan.factory.compat.jade.FactoryJadePlugin"
     ]
   },
   "mixins": [
