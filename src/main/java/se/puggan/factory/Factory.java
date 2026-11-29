@@ -1,16 +1,19 @@
 package se.puggan.factory;
 
+import java.util.Set;
 import net.minecraft.client.gui.screens.MenuScreens;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraftforge.common.extensions.IForgeMenuType;
 import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
-import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.eventbus.api.bus.BusGroup;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
@@ -30,30 +33,31 @@ import se.puggan.factory.network.FactoryNetwork;
 public class Factory {
     public static final Logger LOGGER = LogManager.getLogger();
     public static String MOD_ID = "factory";
-    public static ResourceLocation factory_id = ResourceLocation.fromNamespaceAndPath(MOD_ID, MOD_ID);
+    public static Identifier factory_id = Identifier.fromNamespaceAndPath(MOD_ID, MOD_ID);
 
     public static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(ForgeRegistries.BLOCKS, MOD_ID);
     public static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, MOD_ID);
     public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES = DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES, MOD_ID);
     public static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(ForgeRegistries.MENU_TYPES, MOD_ID);
 
-    public static final RegistryObject<FactoryBlock> BLOCK = BLOCKS.register("factory", FactoryBlock::new);
+    public static final RegistryObject<FactoryBlock> BLOCK = BLOCKS.register("factory",
+            () -> new FactoryBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.CRAFTING_TABLE).setId(BLOCKS.key("factory"))));
     public static final RegistryObject<Item> ITEM = ITEMS.register("factory",
-            () -> new BlockItem(BLOCK.get(), new Item.Properties()));
+            () -> new BlockItem(BLOCK.get(), new Item.Properties().setId(ITEMS.key("factory")).useBlockDescriptionPrefix()));
     public static final RegistryObject<BlockEntityType<FactoryEntity>> BLOCK_ENTITY = BLOCK_ENTITIES.register("factory",
-            () -> BlockEntityType.Builder.of(FactoryEntity::new, BLOCK.get()).build(null));
-    /** The client side menu is created from the block position sent by NetworkHooks.openGui() */
+            () -> new BlockEntityType<>(FactoryEntity::new, Set.of(BLOCK.get())));
+    /** The client side menu is created from the block position sent by ServerPlayer.openMenu(provider, pos) */
     public static final RegistryObject<MenuType<FactoryContainer>> MENU = MENUS.register("factory",
             () -> IForgeMenuType.create(FactoryContainer::new));
 
     public Factory(FMLJavaModLoadingContext context) {
-        IEventBus modEventBus = context.getModEventBus();
-        BLOCKS.register(modEventBus);
-        ITEMS.register(modEventBus);
-        BLOCK_ENTITIES.register(modEventBus);
-        MENUS.register(modEventBus);
-        modEventBus.addListener(this::setupClient);
-        modEventBus.addListener(Factory::addToCreativeTab);
+        BusGroup modBusGroup = context.getModBusGroup();
+        BLOCKS.register(modBusGroup);
+        ITEMS.register(modBusGroup);
+        BLOCK_ENTITIES.register(modBusGroup);
+        MENUS.register(modBusGroup);
+        FMLClientSetupEvent.getBus(modBusGroup).addListener(Factory::setupClient);
+        BuildCreativeModeTabContentsEvent.BUS.addListener(Factory::addToCreativeTab);
         FactoryNetwork.init();
     }
 
@@ -63,7 +67,7 @@ public class Factory {
         }
     }
 
-    private void setupClient(final FMLClientSetupEvent event) {
+    private static void setupClient(final FMLClientSetupEvent event) {
         event.enqueueWork(() -> MenuScreens.register(MENU.get(), FactoryScreen::new));
     }
 }

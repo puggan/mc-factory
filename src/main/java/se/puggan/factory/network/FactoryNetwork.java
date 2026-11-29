@@ -1,6 +1,6 @@
 package se.puggan.factory.network;
 
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraftforge.network.ChannelBuilder;
 import net.minecraftforge.network.NetworkDirection;
 import net.minecraftforge.network.SimpleChannel;
@@ -10,7 +10,7 @@ public class FactoryNetwork {
     public final static int VERSION = 3;
 
     public final static SimpleChannel CHANNEL = ChannelBuilder
-            .named(ResourceLocation.fromNamespaceAndPath(Factory.MOD_ID, "factory"))
+            .named(Identifier.fromNamespaceAndPath(Factory.MOD_ID, "factory"))
             .networkProtocolVersion(VERSION)
             .simpleChannel()
             .messageBuilder(StateEnabledMessage.class, NetworkDirection.PLAY_TO_SERVER)

@@ -6,19 +6,20 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.NonNullList;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.player.StackedContents;
+import net.minecraft.recipebook.ServerPlaceRecipe;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.player.StackedItemContents;
+import net.minecraft.world.inventory.AbstractCraftingMenu;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.RecipeBookMenu;
 import net.minecraft.world.inventory.RecipeBookType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.level.Level;
@@ -30,7 +31,11 @@ import se.puggan.factory.container.slot.PlayerSlot;
 import se.puggan.factory.container.slot.ReceiptSlot;
 import se.puggan.factory.network.StateEnabledMessage;
 
-public class FactoryContainer extends RecipeBookMenu<CraftingInput, CraftingRecipe> {
+/**
+ * Uses vanilla's crafting menu base so the vanilla recipe book works; the recipe template slots (0-8) act as
+ * the crafting grid and slot 9 as the result. The inherited craftSlots / resultSlots containers are not used.
+ */
+public class FactoryContainer extends AbstractCraftingMenu {
     private List<FactoryScreen> screens;
     private boolean enabled;
     private final Inventory pInventory;
@@ -43,7 +48,7 @@ public class FactoryContainer extends RecipeBookMenu<CraftingInput, CraftingReci
         this(windowId, null, playerInventory, inventory);
     }
     public FactoryContainer(int windowId, BlockPos pos, Inventory playerInventory, Container inventory) {
-        super(Factory.MENU.get(), windowId);
+        super(Factory.MENU.get(), windowId, 3, 3);
         clientPos = pos;
         screens = new ArrayList<>();
         loading = true;
@@ -54,7 +59,7 @@ public class FactoryContainer extends RecipeBookMenu<CraftingInput, CraftingReci
         }
         fInventory = (FactoryEntity) inventory;
         Level world = playerInventory.player.level();
-        if(world.isClientSide) {
+        if(world.isClientSide()) {
             enabled = world.getBlockState(pos).getValue(FactoryBlock.enabledProperty);
         } else {
             enabled = fInventory.getState(FactoryBlock.enabledProperty);
@@ -131,69 +136,63 @@ public class FactoryContainer extends RecipeBookMenu<CraftingInput, CraftingReci
     }
 
     @Override
-    public void fillCraftSlotsStackedContents(StackedContents finder) {
+    public void fillCraftSlotsStackedContents(StackedItemContents finder) {
         for (int index = 0; index < FactoryEntity.resultSlotIndex; ++index) {
-            ItemStack itemstack = fInventory.getItem(index);
-            finder.accountStack(itemstack);
+            finder.accountStack(fInventory.getItem(index));
         }
     }
 
+    /**
+     * Recipe book click: move one of each ingredient from the player inventory into the template slots.
+     */
     @Override
-    public void clearCraftingContent() {
-        fInventory.clearContent();
-    }
-
-    @Override
-    public boolean recipeMatches(RecipeHolder<CraftingRecipe> recipe) {
-        NonNullList<ItemStack> ci = NonNullList.withSize(9, ItemStack.EMPTY);
-        for (int i = 0; i < 9; i++) {
-            ci.set(i, fInventory.getItem(i));
+    @SuppressWarnings("unchecked")
+    public RecipeBookMenu.PostPlaceAction handlePlacement(boolean useMaxItems, boolean isCreative, RecipeHolder<?> recipeHolder, ServerLevel serverLevel, Inventory inventory) {
+        if (enabled) {
+            // Template is locked while the factory runs
+            return RecipeBookMenu.PostPlaceAction.NOTHING;
         }
-        return recipe.value().matches(CraftingInput.of(3, 3, ci), pInventory.player.level());
+        List<Slot> grid = getInputGridSlots();
+        RecipeBookMenu.PostPlaceAction action = ServerPlaceRecipe.placeRecipe(new ServerPlaceRecipe.CraftingMenuAccess<CraftingRecipe>() {
+            @Override
+            public void fillCraftSlotsStackedContents(StackedItemContents stackedItemContents) {
+                FactoryContainer.this.fillCraftSlotsStackedContents(stackedItemContents);
+            }
+
+            @Override
+            public void clearCraftingContent() {
+                // The grid items are already returned to the player; just clear the shown result
+                fInventory.setItem(FactoryEntity.resultSlotIndex, ItemStack.EMPTY);
+            }
+
+            @Override
+            public boolean recipeMatches(RecipeHolder<CraftingRecipe> holder) {
+                // Always re-place, so each template slot ends up with exactly one item
+                return false;
+            }
+        }, 3, 3, grid, grid, inventory, (RecipeHolder<CraftingRecipe>) recipeHolder, false, isCreative);
+        slotsChanged(fInventory);
+        return action;
     }
 
     @Override
-    public int getResultSlotIndex() {
-        // Crafting output, not factory output
-        return FactoryEntity.resultSlotIndex;
+    public Slot getResultSlot() {
+        return slots.get(FactoryEntity.resultSlotIndex);
     }
 
     @Override
-    public int getGridWidth() {
-        return 3;
+    public List<Slot> getInputGridSlots() {
+        return slots.subList(0, FactoryEntity.resultSlotIndex);
     }
 
     @Override
-    public int getGridHeight() {
-        return 3;
+    protected Player owner() {
+        return pInventory.player;
     }
-
-    @Override
-    public int getSize() {
-        return 10;
-    }
-
-    /*
-    @Override
-    public List<RecipeBookGroup> getRecipeBookCategories() {
-        return Lists.newArrayList(
-                RecipeBookGroup.CRAFTING_SEARCH,
-                RecipeBookGroup.CRAFTING_EQUIPMENT,
-                RecipeBookGroup.CRAFTING_BUILDING_BLOCKS,
-                RecipeBookGroup.CRAFTING_MISC,
-                RecipeBookGroup.CRAFTING_REDSTONE
-        );
-    }
-    */
 
     @Override
     public RecipeBookType getRecipeBookType() {
         return RecipeBookType.CRAFTING;
-    }
-
-    @Override
-    public boolean shouldMoveToInventory(int index) {
-        return slots.get(index).mayPickup(pInventory.player);
     }
 
     public void lockInput() {
@@ -241,7 +240,7 @@ public class FactoryContainer extends RecipeBookMenu<CraftingInput, CraftingReci
 
     public boolean activate(boolean send) {
         //<editor-fold desc="ServerSide">
-        if (pInventory.player.level() != null && !pInventory.player.level().isClientSide) {
+        if (pInventory.player.level() != null && !pInventory.player.level().isClientSide()) {
             enabled = true;
             lockInput();
             return true;
@@ -277,7 +276,7 @@ public class FactoryContainer extends RecipeBookMenu<CraftingInput, CraftingReci
 
     public boolean deactivate(boolean send) {
         //<editor-fold desc="Server Side">
-        if (pInventory.player.level() != null && !pInventory.player.level().isClientSide) {
+        if (pInventory.player.level() != null && !pInventory.player.level().isClientSide()) {
             for (int i = FactoryEntity.resultSlotIndex + 1; i <= FactoryEntity.outputSlotIndex; i++) {
                 Slot slot = slots.get(i);
                 if (slot instanceof ItemSlot) {
@@ -328,7 +327,7 @@ public class FactoryContainer extends RecipeBookMenu<CraftingInput, CraftingReci
         }
         super.slotsChanged(inventoryIn);
 
-        if (pInventory.player.level().isClientSide) {
+        if (pInventory.player.level().isClientSide()) {
             return;
         }
 
