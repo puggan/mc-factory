@@ -1,8 +1,11 @@
 package se.puggan.factory.container;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Stack;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.navigation.ScreenPosition;
 import net.minecraft.client.gui.screens.inventory.AbstractRecipeBookScreen;
 import net.minecraft.client.gui.screens.recipebook.CraftingRecipeBookComponent;
@@ -31,6 +34,10 @@ public class FactoryScreen extends AbstractRecipeBookScreen<FactoryContainer> {
     private boolean enabled;
     private final FactoryContainer fContainer;
     private EnabledButton enabledButton;
+    /** Shown above the result when several recipes match; opens the row of possible results. */
+    private Button chooseButton;
+    private final List<ChoiceButton> choiceButtons = new ArrayList<>();
+    private boolean choicesOpen;
     private final int rButtonX = 150;
     private final int rButtonY = 33;
     private final int eButtonX = 60;
@@ -64,6 +71,69 @@ public class FactoryScreen extends AbstractRecipeBookScreen<FactoryContainer> {
                 fContainer::deactivate
         );
         addRenderableWidget(enabledButton);
+
+        chooseButton = addRenderableWidget(Button.builder(Component.literal("\u25BC"), button -> choicesOpen = !choicesOpen)
+                .bounds(0, 0, 12, 12)
+                .tooltip(Tooltip.create(Component.translatable("factory.choose_result")))
+                .build());
+        choiceButtons.clear();
+        for (int i = 0; i < FactoryEntity.MAX_CHOICES; i++) {
+            choiceButtons.add(addRenderableWidget(new ChoiceButton(i)));
+        }
+        updateChoiceButtons();
+    }
+
+    @Override
+    public void containerTick() {
+        super.containerTick();
+        updateChoiceButtons();
+    }
+
+    /** The choose button only shows when there is a choice, and only works while the factory is off. */
+    private void updateChoiceButtons() {
+        int count = fContainer.getChoiceCount();
+        if (count < 2 || enabled) {
+            choicesOpen = false;
+        }
+        chooseButton.visible = count > 1;
+        chooseButton.active = !enabled;
+        chooseButton.setPosition(leftPos + 154, topPos + 3);
+        // The row of results sits centred above the result slot, just above the panel
+        int rowX = leftPos + 160 - count * 9;
+        for (ChoiceButton button : choiceButtons) {
+            button.visible = choicesOpen && button.index < count;
+            button.setPosition(rowX + button.index * 18, topPos - 20);
+            ItemStack stack = fContainer.getChoice(button.index);
+            button.setTooltip(stack.isEmpty() ? null : Tooltip.create(stack.getHoverName()));
+        }
+    }
+
+    private void choose(int index) {
+        choicesOpen = false;
+        if (minecraft != null && minecraft.gameMode != null) {
+            minecraft.gameMode.handleInventoryButtonClick(menu.containerId, FactoryContainer.CHOICE_BUTTON + index);
+        }
+    }
+
+    /** One possible result in the choose row; the chosen one has a green frame. */
+    private class ChoiceButton extends Button {
+        private final int index;
+
+        ChoiceButton(int index) {
+            super(0, 0, 18, 18, Component.empty(), button -> choose(index), DEFAULT_NARRATION);
+            this.index = index;
+            visible = false;
+        }
+
+        @Override
+        protected void renderWidget(GuiGraphics context, int mouseX, int mouseY, float delta) {
+            int x = getX();
+            int y = getY();
+            boolean selected = fContainer.getSelectedChoice() == index;
+            context.fill(x, y, x + 18, y + 18, selected ? 0xFF3FBF3F : 0xFF373737);
+            context.fill(x + 1, y + 1, x + 17, y + 17, isHovered() ? 0xFFC6C6C6 : 0xFF8B8B8B);
+            context.renderItem(fContainer.getChoice(index), x + 1, y + 1);
+        }
     }
 
     @Override
@@ -75,6 +145,7 @@ public class FactoryScreen extends AbstractRecipeBookScreen<FactoryContainer> {
     protected void onRecipeBookButtonClick() {
         // The screen moves when the recipe book opens or closes
         enabledButton.setPosition(leftPos + eButtonX, topPos + eButtonY);
+        updateChoiceButtons();
     }
 
     @Override
