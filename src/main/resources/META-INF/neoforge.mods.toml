@@ -24,6 +24,8 @@ license="MIT"
     displayURL="https://github.com/puggan/mc-factory" #optional
     # A square icon (in the root of the mod JAR) for the mod list
     iconFile="logo.png"
+    # The same image for launchers like Prism, which read logoFile and not iconFile yet
+    logoFile="logo.png"
     # Pixel art: scale without blurring
     iconBlur=false
     # A text field displayed in the mod UI
